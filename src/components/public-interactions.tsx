@@ -11,7 +11,9 @@ type Choice = Slot & { serviceId: string }
 type RecordData = { service: string; startsAt: string; timezone: string; status: keyof typeof ru.status }
 type ChatAnswer = { text: string; choices?: Choice[] }
 
-async function request<T>(slug: string, operation: string, body: unknown, signal?: AbortSignal): Promise<T> {
+export type StudioRequest = <T>(slug: string, operation: string, body: unknown, signal?: AbortSignal) => Promise<T>
+
+async function serverRequest<T>(slug: string, operation: string, body: unknown, signal?: AbortSignal): Promise<T> {
   const response = await fetch('/api/public/' + slug + '/' + operation, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal,
   })
@@ -42,8 +44,8 @@ export function Reveal({ children }: { children: ReactNode }) {
   return children
 }
 
-export function PublicInteractions({ slug, services, timezone, today, lastDay, enabled }: {
-  slug: string; services: Service[]; timezone: string; today: string; lastDay: string; enabled: boolean;
+export function PublicInteractions({ slug, services, timezone, today, lastDay, enabled, request = serverRequest, demo = false }: {
+  slug: string; services: Service[]; timezone: string; today: string; lastDay: string; enabled: boolean; request?: StudioRequest; demo?: boolean;
 }) {
   const [serviceId, setServiceId] = useState('')
   const [date, setDate] = useState(today)
@@ -124,7 +126,7 @@ export function PublicInteractions({ slug, services, timezone, today, lastDay, e
         if (!controller.signal.aborted) setSlotResult({ key: slotKey, slots: [], error: message(error.message) })
       })
     return () => controller.abort()
-  }, [date, hold, online, serviceId, slotKey, slug])
+  }, [date, hold, online, request, serviceId, slotKey, slug])
 
   useEffect(() => {
     if (!activeAccess || !online) return
@@ -132,7 +134,7 @@ export function PublicInteractions({ slug, services, timezone, today, lastDay, e
     request<RecordData>(slug, 'record', { access: activeAccess }, controller.signal).then(setRecord)
       .catch((error: Error) => { if (!controller.signal.aborted) setRecordError(message(error.message)) })
     return () => controller.abort()
-  }, [activeAccess, online, slug])
+  }, [activeAccess, online, request, slug])
 
   function resetChoice() {
     setSelected('')
@@ -226,7 +228,7 @@ export function PublicInteractions({ slug, services, timezone, today, lastDay, e
 
   return <>
     {enabled ? <section id="booking" className="section" data-reveal>
-      <h2>{ru.booking}</h2><p className="muted section-intro">{ru.bookingIntro}</p>
+      <h2>{ru.booking}</h2><p className="muted section-intro">{demo ? ru.pages.notice : ru.bookingIntro}</p>
       <Card className="booking-card">
         <noscript><p>{ru.noJs}</p></noscript>
         {!online && <p role="status" className="notice">{ru.offlineInfo}</p>}
@@ -251,11 +253,11 @@ export function PublicInteractions({ slug, services, timezone, today, lastDay, e
               </Button>)}</div>}
             {hold && <p className="muted">{ru.hold}</p>}
           </fieldset>}
-          <div className="form-grid">
+          {!demo && <div className="form-grid">
             <Field label={ru.name}><Input name="name" autoComplete="name" required minLength={2} maxLength={100} /></Field>
             <Field label={ru.phone}><Input name="phone" type="tel" autoComplete="tel" placeholder="+7 900 000-00-00" required maxLength={30} /></Field>
-          </div>
-          <div className="consent"><label><input name="consent" type="checkbox" required /><span>{ru.consent}</span></label> <a href="/privacy">{ru.policy}</a></div>
+          </div>}
+          {!demo && <div className="consent"><label><input name="consent" type="checkbox" required /><span>{ru.consent}</span></label> <a href="/privacy">{ru.policy}</a></div>}
           {bookingError && <p className="error" role="alert">{bookingError}</p>}
           <Button type="submit" disabled={!selected || !online || submitting}><CalendarDays size={18} aria-hidden="true" />{submitting ? ru.sending : ru.submit}</Button>
         </form>
@@ -265,12 +267,14 @@ export function PublicInteractions({ slug, services, timezone, today, lastDay, e
       <h2>{ru.myBooking}</h2>
       <Card className="record-card">
         {record ? <>
-          <div className="record-title"><Check size={20} aria-hidden="true" /> <strong>{ru.status[record.status]}</strong></div>
+          <div className="record-title"><Check size={20} aria-hidden="true" /> <strong>{demo ? ru.pages.record : ru.status[record.status]}</strong></div>
           <p>{record.service} · {dateLabel(record.startsAt, record.timezone)}</p>
+          {demo ? <p className="muted">{ru.pages.notice}</p> : <>
           <p className="muted">{ru.saveLink}</p>
           <div className="row"><Button type="button" variant="outline" onClick={copyRecord}><Link2 size={17} aria-hidden="true" />{copied ? ru.copied : ru.privateLink}</Button>
             {!clearStatus && <Button type="button" variant="quiet" onClick={deleteData} disabled={!online}>{ru.clearData}</Button>}</div>
           {clearStatus && <p role="status">{ru.cleared}</p>}
+          </>}
         </> : <p className="muted">{activeAccess && online && !recordError ? ru.loading : ru.myEmpty}</p>}
         {recordError && <p className="error" role="alert">{recordError}</p>}
       </Card>

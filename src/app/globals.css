@@ -1,4 +1,6 @@
 @import "tailwindcss";
+@source not "../../preview";
+@source not "../../pages-dist";
 
 :root {
   color-scheme: dark;

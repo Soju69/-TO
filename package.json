@@ -11,7 +11,9 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "db:deploy": "prisma migrate deploy",
-    "db:seed": "node --env-file-if-exists=.env prisma/seed.mjs"
+    "db:seed": "node --env-file-if-exists=.env prisma/seed.mjs",
+    "build:pages": "node demo/build.mjs",
+    "prepare:pages": "node demo/update-pages.mjs"
   },
   "engines": {
     "node": ">=22"
@@ -47,6 +49,7 @@
     "prisma": "7.10.1",
     "tailwindcss": "^4.2.0",
     "typescript": "^5.9.3",
+    "vite": "8.4.1",
     "vitest": "^4.1.0"
   },
   "overrides": {
