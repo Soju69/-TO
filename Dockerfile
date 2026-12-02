@@ -5,7 +5,7 @@ RUN npm ci --no-audit --no-fund
 
 FROM deps AS builder
 COPY . .
-ENV NEXT_TELEMETRY_DISABLED=1
+ENV NEXT_TELEMETRY_DISABLED=1 NEXT_BUILD_STANDALONE=1
 RUN npm run build
 
 FROM builder AS migrate

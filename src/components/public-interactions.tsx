@@ -1,0 +1,313 @@
+'use client'
+
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { CalendarDays, Check, ChevronDown, Clock3, Home, LayoutGrid, Link2, MessageCircle, Send, Sparkles, X } from 'lucide-react'
+import { Button, Card, Field, Input } from './ui/control'
+import { dateLabel, message, price, ru } from '@/lib/ru'
+
+type Service = { id: string; name: string; durationMin: number; priceRub: number }
+type Slot = { startsAt: string; label: string }
+type Choice = Slot & { serviceId: string }
+type RecordData = { service: string; startsAt: string; timezone: string; status: keyof typeof ru.status }
+type ChatAnswer = { text: string; choices?: Choice[] }
+
+async function request<T>(slug: string, operation: string, body: unknown, signal?: AbortSignal): Promise<T> {
+  const response = await fetch('/api/public/' + slug + '/' + operation, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal,
+  })
+  const value = await response.json()
+  if (!response.ok) throw new Error(value.error)
+  return value
+}
+
+export function Reveal({ children }: { children: ReactNode }) {
+  useEffect(() => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) return
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach(({ target, isIntersecting }) => {
+        if (isIntersecting) {
+          target.classList.remove('before-reveal')
+          observer.unobserve(target)
+        }
+      })
+    }, { threshold: 0.06 })
+    const sections = document.querySelectorAll('[data-reveal]')
+    sections.forEach((section) => {
+      if (section.getBoundingClientRect().top > innerHeight + 20) {
+        section.classList.add('before-reveal')
+        observer.observe(section)
+      }
+    })
+    return () => { observer.disconnect(); sections.forEach((item) => item.classList.remove('before-reveal')) }
+  }, [])
+  return children
+}
+
+export function PublicInteractions({ slug, services, timezone, today, lastDay, enabled }: {
+  slug: string; services: Service[]; timezone: string; today: string; lastDay: string; enabled: boolean;
+}) {
+  const [serviceId, setServiceId] = useState('')
+  const [date, setDate] = useState(today)
+  const [selected, setSelected] = useState('')
+  const [hold, setHold] = useState<string>()
+  const [slotResult, setSlotResult] = useState<{ key: string; slots: Slot[]; error?: string }>()
+  const [reload, setReload] = useState(0)
+  const [submitting, setSubmitting] = useState(false)
+  const [bookingError, setBookingError] = useState('')
+  const [access, setAccess] = useState('')
+  const [record, setRecord] = useState<RecordData>()
+  const [recordError, setRecordError] = useState('')
+  const [copied, setCopied] = useState(false)
+  const [clearStatus, setClearStatus] = useState(false)
+  const [nav, setNav] = useState('home')
+  const [chat, setChat] = useState(false)
+  const [question, setQuestion] = useState('')
+  const [answers, setAnswers] = useState<{ question: string; answer: ChatAnswer }[]>([])
+  const [asking, setAsking] = useState(false)
+  const [chatError, setChatError] = useState('')
+  const [online, setOnline] = useState(true)
+  const service = services.find((item) => item.id === serviceId)
+  const slotKey = [serviceId, date, hold, reload].join('|')
+  const slots = slotResult?.key === slotKey ? slotResult.slots : []
+  const activeAccess = access
+  const storageKey = 'studio-record:' + slug
+
+  useEffect(() => {
+    function syncOnline() { setOnline(navigator.onLine) }
+    function syncHash() {
+      const fragment = location.hash.slice(1)
+      if (fragment.startsWith('record=')) {
+        const value = fragment.slice(7)
+        if (/^[A-Za-z0-9_-]{43}$/.test(value)) {
+          try { localStorage.setItem(storageKey, value) } catch { }
+          setAccess(value)
+          history.replaceState(null, '', '#my-booking')
+          document.getElementById('my-booking')?.scrollIntoView()
+        }
+      } else {
+        try {
+          const saved = localStorage.getItem(storageKey)
+          if (saved) setAccess(saved)
+        } catch { }
+      }
+      setNav(fragment.startsWith('record=') || fragment === 'my-booking' ? 'my-booking'
+        : fragment === 'services' ? 'services' : 'home')
+    }
+    function selectFromCard(event: Event) {
+      const element = (event.target as Element).closest<HTMLElement>('[data-service]')
+      if (element?.dataset.service) {
+        setServiceId(element.dataset.service)
+        setSelected('')
+        setHold(undefined)
+        setBookingError('')
+      }
+    }
+    syncOnline()
+    syncHash()
+    window.addEventListener('online', syncOnline)
+    window.addEventListener('offline', syncOnline)
+    window.addEventListener('hashchange', syncHash)
+    document.addEventListener('click', selectFromCard)
+    return () => {
+      window.removeEventListener('online', syncOnline)
+      window.removeEventListener('offline', syncOnline)
+      window.removeEventListener('hashchange', syncHash)
+      document.removeEventListener('click', selectFromCard)
+    }
+  }, [storageKey])
+
+  useEffect(() => {
+    if (!serviceId || !date || !online) return
+    const controller = new AbortController()
+    request<{ slots: Slot[] }>(slug, 'slots', { serviceId, date, hold }, controller.signal)
+      .then(({ slots }) => setSlotResult({ key: slotKey, slots }))
+      .catch((error: Error) => {
+        if (!controller.signal.aborted) setSlotResult({ key: slotKey, slots: [], error: message(error.message) })
+      })
+    return () => controller.abort()
+  }, [date, hold, online, serviceId, slotKey, slug])
+
+  useEffect(() => {
+    if (!activeAccess || !online) return
+    const controller = new AbortController()
+    request<RecordData>(slug, 'record', { access: activeAccess }, controller.signal).then(setRecord)
+      .catch((error: Error) => { if (!controller.signal.aborted) setRecordError(message(error.message)) })
+    return () => controller.abort()
+  }, [activeAccess, online, slug])
+
+  function resetChoice() {
+    setSelected('')
+    setHold(undefined)
+    setBookingError('')
+  }
+
+  function scrollToSection(section: 'booking' | 'my-booking') {
+    window.history.pushState(null, '', '#' + section)
+    setNav(section === 'booking' ? 'home' : section)
+    document.getElementById(section)?.scrollIntoView()
+  }
+
+  async function book(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!online || submitting || !selected) return
+    const form = new FormData(event.currentTarget)
+    setSubmitting(true)
+    setBookingError('')
+    try {
+      const result = await request<{ access: string; startsAt: string; status: RecordData['status'] }>(slug, 'booking', {
+        serviceId, startsAt: selected, hold, name: form.get('name'), phone: form.get('phone'), consent: form.has('consent'),
+      })
+      try { localStorage.setItem(storageKey, result.access) } catch { }
+      setAccess(result.access)
+      setRecord({ service: service?.name ?? '', timezone, startsAt: result.startsAt, status: result.status })
+      setRecordError('')
+      setClearStatus(false)
+      setCopied(false)
+      resetChoice()
+      setReload((count) => count + 1)
+      scrollToSection('my-booking')
+    } catch (error) {
+      const code = error instanceof Error ? error.message : ''
+      if (code === 'slotTaken') {
+        resetChoice()
+        setReload((count) => count + 1)
+      }
+      setBookingError(message(code))
+    } finally { setSubmitting(false) }
+  }
+
+  async function ask(value: string) {
+    if (!online || asking || !value.trim()) return
+    setAsking(true)
+    setChatError('')
+    try {
+      const answer = await request<ChatAnswer>(slug, 'assistant', { question: value, serviceId: serviceId || undefined })
+      setAnswers((previous) => [...previous.slice(-5), { question: value, answer }])
+      setQuestion('')
+    } catch (error) {
+      setChatError(message(error instanceof Error ? error.message : ''))
+    } finally { setAsking(false) }
+  }
+
+  async function pick(choice: Choice) {
+    if (asking || !online) return
+    setAsking(true)
+    setChatError('')
+    try {
+      const result = await request<{ access: string }>(slug, 'hold', choice)
+      setServiceId(choice.serviceId)
+      setDate(new Intl.DateTimeFormat('en-CA', { timeZone: timezone, dateStyle: 'short' }).format(new Date(choice.startsAt)))
+      setHold(result.access)
+      setSelected(choice.startsAt)
+      setBookingError('')
+      setChat(false)
+      scrollToSection('booking')
+    } catch (error) {
+      setChatError(message(error instanceof Error ? error.message : ''))
+    } finally { setAsking(false) }
+  }
+
+  async function copyRecord() {
+    const link = new URL(location.pathname, location.origin)
+    link.hash = 'record=' + activeAccess
+    try {
+      await navigator.clipboard.writeText(link.href)
+      setCopied(true)
+    } catch { window.prompt(ru.saveLink, link.href) }
+  }
+
+  async function deleteData() {
+    if (!online || !window.confirm(ru.clearConfirm)) return
+    try {
+      setRecord(await request<RecordData>(slug, 'record', { access: activeAccess, deleteData: true }))
+      setClearStatus(true)
+      setRecordError('')
+    } catch (error) { setRecordError(message(error instanceof Error ? error.message : '')) }
+  }
+
+  return <>
+    {enabled ? <section id="booking" className="section" data-reveal>
+      <h2>{ru.booking}</h2><p className="muted section-intro">{ru.bookingIntro}</p>
+      <Card className="booking-card">
+        <noscript><p>{ru.noJs}</p></noscript>
+        {!online && <p role="status" className="notice">{ru.offlineInfo}</p>}
+        <form className="form" onSubmit={book}>
+          <div className="form-grid">
+            <Field label={ru.chooseService}>
+              <span className="select-wrap"><select className="control" required value={serviceId} onChange={(e) => { setServiceId(e.target.value); resetChoice() }}>
+                <option value="">{ru.chooseService}</option>
+                {services.map((item) => <option key={item.id} value={item.id}>{item.name} · {price(item.priceRub)}</option>)}
+              </select><ChevronDown size={16} aria-hidden="true" /></span>
+            </Field>
+            <Field label={ru.date}><Input type="date" min={today} max={lastDay} required value={date} onChange={(e) => { setDate(e.target.value); resetChoice() }} /></Field>
+          </div>
+          {serviceId && date && online && <fieldset className="fieldset">
+            <legend>{ru.chooseTime}</legend>
+            {slotResult?.key !== slotKey ? <p className="muted">{ru.loading}</p>
+              : slotResult.error ? <p role="alert">{slotResult.error}</p>
+              : slots.length === 0 ? <p className="muted">{ru.noSlots}</p>
+              : <div className="slots">{slots.map((slot) => <Button key={slot.startsAt} type="button" variant={selected === slot.startsAt ? 'primary' : 'outline'}
+                aria-pressed={selected === slot.startsAt} onClick={() => { if (hold && selected !== slot.startsAt) setHold(undefined); setSelected(slot.startsAt) }}>
+                {slot.label}
+              </Button>)}</div>}
+            {hold && <p className="muted">{ru.hold}</p>}
+          </fieldset>}
+          <div className="form-grid">
+            <Field label={ru.name}><Input name="name" autoComplete="name" required minLength={2} maxLength={100} /></Field>
+            <Field label={ru.phone}><Input name="phone" type="tel" autoComplete="tel" placeholder="+7 900 000-00-00" required maxLength={30} /></Field>
+          </div>
+          <div className="consent"><label><input name="consent" type="checkbox" required /> {ru.consent}</label> <a href="/privacy">{ru.policy}</a></div>
+          {bookingError && <p className="error" role="alert">{bookingError}</p>}
+          <Button type="submit" disabled={!selected || !online || submitting}><CalendarDays size={18} aria-hidden="true" />{submitting ? ru.sending : ru.submit}</Button>
+        </form>
+      </Card>
+    </section> : <p className="notice" role="status">{ru.unavailable}</p>}
+    <section id="my-booking" className="section record-section">
+      <h2>{ru.myBooking}</h2>
+      <Card className="record-card">
+        {record ? <>
+          <div className="record-title"><Check size={20} aria-hidden="true" /> <strong>{ru.status[record.status]}</strong></div>
+          <p>{record.service} · {dateLabel(record.startsAt, record.timezone)}</p>
+          <p className="muted">{ru.saveLink}</p>
+          <div className="row"><Button type="button" variant="outline" onClick={copyRecord}><Link2 size={17} aria-hidden="true" />{copied ? ru.copied : ru.privateLink}</Button>
+            {!clearStatus && <Button type="button" variant="quiet" onClick={deleteData} disabled={!online}>{ru.clearData}</Button>}</div>
+          {clearStatus && <p role="status">{ru.cleared}</p>}
+        </> : <p className="muted">{activeAccess && online && !recordError ? ru.loading : ru.myEmpty}</p>}
+        {recordError && <p className="error" role="alert">{recordError}</p>}
+      </Card>
+    </section>
+    <nav className="bottom-nav glass" aria-label={ru.home}>
+      {([{ id: 'home', title: ru.home, Icon: Home }, { id: 'services', title: ru.services, Icon: LayoutGrid },
+        { id: 'my-booking', title: ru.myBooking, Icon: CalendarDays }]).map(({ id, title, Icon }) =>
+        <a key={id} href={'#' + id} className={nav === id ? 'selected' : ''} aria-current={nav === id ? 'page' : undefined}>
+          <Icon size={20} aria-hidden="true" /><span>{title}</span>
+        </a>)}
+    </nav>
+    {enabled && <div className="chat-anchor">
+      {chat ? <Card className="chat-panel" role="region" aria-label={ru.assistant}>
+        <div className="chat-heading"><strong><Sparkles size={20} aria-hidden="true" />{ru.assistant}</strong>
+          <Button type="button" variant="quiet" aria-label={ru.close} onClick={() => setChat(false)}><X size={20} /></Button></div>
+        <div className="chat-log" aria-live="polite">
+          <p>{ru.assistantHint}</p>
+          <p className="muted">{ru.assistantPrivacy}</p>
+          {answers.map((item, index) => <div key={index} className="chat-pair">
+            <p className="chat-question">{item.question}</p><p className="chat-reply">{item.answer.text}</p>
+            {item.answer.choices?.map((choice) => <Button key={choice.startsAt} type="button" variant="outline" disabled={asking} onClick={() => pick(choice)}>
+              <Clock3 size={15} aria-hidden="true" />{choice.label}
+            </Button>)}
+          </div>)}
+          {chatError && <p className="error" role="alert">{chatError}</p>}
+        </div>
+        <div className="row chat-shortcuts">
+          {[ru.nearest, ru.prices].map((item) => <Button key={item} type="button" variant="outline" disabled={asking || !online} onClick={() => ask(item)}>{item}</Button>)}
+        </div>
+        <form className="row chat-form" onSubmit={(event) => { event.preventDefault(); void ask(question) }}>
+          <Input aria-label={ru.assistantAsk} placeholder={ru.assistantAsk} maxLength={350} value={question} onChange={(e) => setQuestion(e.target.value)} />
+          <Button type="submit" aria-label={ru.send} disabled={asking || !online || !question.trim()}><Send size={19} /></Button>
+        </form>
+      </Card> : <Button type="button" variant="outline" className="chat-trigger" onClick={() => setChat(true)}>
+        <MessageCircle size={21} aria-hidden="true" /><span>{ru.assistant}</span>
+      </Button>}
+    </div>}
+  </>
+}

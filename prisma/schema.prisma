@@ -59,6 +59,10 @@ model Business {
   subscription Subscription?
   payments    Payment[]
   audits      Audit[]
+  renewalEmail Boolean @default(false)
+  push         PushDestination[]
+  telegram    TelegramConnection?
+  renewals    RenewalNotice[]
 }
 
 model Service {
@@ -155,4 +159,31 @@ model RateLimit {
   count     Int
   expiresAt DateTime
   @@index([expiresAt])
+}
+
+model TelegramConnection {
+  businessId  String   @id @db.Uuid
+  business    Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  chatId      String?
+  linkHash    String?  @unique
+  linkExpires DateTime?
+}
+
+model RenewalNotice {
+  businessId String @db.Uuid
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  periodEnd  DateTime
+  channel    String
+  createdAt  DateTime @default(now())
+  @@id([businessId, periodEnd, channel])
+}
+
+model PushDestination {
+  endpoint   String   @id
+  businessId String   @db.Uuid
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  p256dh     String
+  auth       String
+  createdAt  DateTime @default(now())
+  @@index([businessId])
 }
