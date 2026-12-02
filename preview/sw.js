@@ -1,8 +1,8 @@
 
 const prefix = 'studio-pages:';
-const current = prefix + '08dd4547b2bb';
+const current = prefix + '5b33a43e71da';
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(current).then(cache => cache.addAll(["./","./manifest.webmanifest","./icon-192.png","./icon-512.png","./assets/demo-hero-D2mrk_sB.webp","./assets/index-SW-F3Q4o.js","./assets/index-XVa5VduX.css"])).then(() => self.skipWaiting()));
+  event.waitUntil(caches.open(current).then(cache => cache.addAll(["./","./manifest.webmanifest","./icon-192.png","./icon-512.png","./assets/demo-hero-D2mrk_sB.webp","./assets/index-DLFOw9NP.css","./assets/index-ReIvjK4e.js","./assets/region-C4hLFEUy.js"])).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', event => {
   event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key.startsWith(prefix) && key !== current).map(key => caches.delete(key)))).then(() => self.clients.claim()));

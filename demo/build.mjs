@@ -11,7 +11,7 @@ await build({ configFile })
 await Promise.all(icons.map((size) => copyFile(new URL('icon-' + size + '.png', publicAssets), new URL('icon-' + size + '.png', output))))
 await writeFile(new URL('manifest.webmanifest', output), JSON.stringify({
   id: './', name: 'Контур Детейлинг · Демо', short_name: 'Детейлинг', start_url: './', scope: './',
-  lang: 'ru', display: 'standalone', theme_color: '#000000', background_color: '#000000',
+  lang: 'ru', display: 'standalone', theme_color: '#090909', background_color: '#090909',
   icons: icons.map((size) => ({ src: 'icon-' + size + '.png', sizes: size + 'x' + size, type: 'image/png',
     purpose: size === 512 ? 'any maskable' : 'any' })),
 }))

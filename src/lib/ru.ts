@@ -1,7 +1,7 @@
 export const ru = {
   brand: 'Студия',
   home: 'Главная', services: 'Услуги', myBooking: 'Моя запись', owner: 'Кабинет', assistant: 'Ассистент',
-  chat: 'Чат', navigation: 'Навигация по студии',
+  navigation: 'Навигация по студии',
   book: 'Записаться', booking: 'Запись в студию', about: 'О студии', hours: 'Часы работы', contacts: 'Контакты', gallery: 'Фото работ',
   price: 'Стоимость', duration: 'Длительность', minutes: 'мин', closed: 'Выходной', photoEmpty: 'Фотографии пока не добавлены',
   emptyServices: 'Студия ещё не добавила услуги.', emptyContacts: 'Контакты пока не указаны.',

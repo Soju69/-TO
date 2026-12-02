@@ -1,5 +1,5 @@
 /* global self, caches */
-const CACHE = 'studio-shell-v1'
+const CACHE = 'studio-shell-v2'
 const OFFLINE = '/offline.html'
 
 self.addEventListener('install', (event) => {

@@ -9,7 +9,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ slu
   const start = '/b/' + slug
   return Response.json({
     id: start, name: studio.name, short_name: studio.name, lang: 'ru', start_url: start, scope: '/b/',
-    display: 'standalone', theme_color: '#000000', background_color: '#000000',
+    display: 'standalone', theme_color: '#090909', background_color: '#090909',
     icons: [
       { src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
       { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },

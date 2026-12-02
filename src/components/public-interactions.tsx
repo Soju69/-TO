@@ -1,7 +1,9 @@
 'use client'
 
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { CalendarDays, Check, ChevronDown, Clock3, Home, LayoutGrid, Link2, MessageCircle, Send, Sparkles, X } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { CalendarDays, Check, ChevronDown, Clock3, Link2, Send, Sparkles, X } from 'lucide-react'
+import { CalendarDays as BookingIcon, House as HomeIcon, LayoutGrid as ServicesIcon, MessageCircle as ChatIcon, X as CloseChatIcon } from 'lucide'
+import { MorphIcon } from 'morphicons/react'
 import { Button, Card, Field, Input } from './ui/control'
 import { dateLabel, message, price, ru } from '@/lib/ru'
 
@@ -138,14 +140,20 @@ export function PublicInteractions({ slug, services, timezone, today, lastDay, e
     return () => controller.abort()
   }, [activeAccess, online, request, slug])
 
-  useEffect(() => {
-    if (chat) chatPanel.current?.focus({ preventScroll: true })
-  }, [chat])
-
-  function closeChat() {
+  const closeChat = useCallback(() => {
     setChat(false)
     chatToggle.current?.focus({ preventScroll: true })
-  }
+  }, [])
+
+  useEffect(() => {
+    if (!chat) return
+    chatPanel.current?.focus({ preventScroll: true })
+    function dismissChat(event: KeyboardEvent) {
+      if (event.key === 'Escape' && !event.defaultPrevented) closeChat()
+    }
+    window.addEventListener('keydown', dismissChat)
+    return () => window.removeEventListener('keydown', dismissChat)
+  }, [chat, closeChat])
 
   function resetChoice() {
     setSelected('')
@@ -291,28 +299,20 @@ export function PublicInteractions({ slug, services, timezone, today, lastDay, e
       </Card>
     </section>
     <nav className={'bottom-nav glass' + (enabled ? ' with-chat' : '')} aria-label={ru.navigation}>
-      {([{ id: 'home', title: ru.home, Icon: Home }, { id: 'services', title: ru.services, Icon: LayoutGrid },
-        { id: 'my-booking', title: ru.myBooking, Icon: CalendarDays }]).map(({ id, title, Icon }) =>
+      {([{ id: 'home', title: ru.home, icon: HomeIcon }, { id: 'services', title: ru.services, icon: ServicesIcon },
+        { id: 'my-booking', title: ru.myBooking, icon: BookingIcon }]).map(({ id, title, icon }) =>
         <a key={id} href={'#' + id} className={!chat && nav === id ? 'selected' : ''}
-          aria-current={nav === id ? 'page' : undefined} onClick={() => setChat(false)}>
-          <Icon size={23} strokeWidth={1.65} aria-hidden="true" /><span>{title}</span>
+          aria-label={title} aria-current={nav === id ? 'page' : undefined} onClick={() => setChat(false)}>
+          <MorphIcon icon={icon} size={24} strokeWidth={1.65} reducedMotion="user" />
         </a>)}
       {enabled && <button type="button" ref={chatToggle} className={chat ? 'selected' : ''}
         aria-label={ru.assistant} aria-expanded={chat} aria-controls={chat ? 'studio-chat' : undefined}
-        onClick={() => chat ? closeChat() : setChat(true)}
-        onKeyDown={(event) => {
-          if (chat && event.key === 'Escape') closeChat()
-        }}>
-        <MessageCircle size={23} strokeWidth={1.65} aria-hidden="true" /><span>{ru.chat}</span>
+        onClick={() => chat ? closeChat() : setChat(true)}>
+        <MorphIcon icon={chat ? CloseChatIcon : ChatIcon} size={24} strokeWidth={1.65} reducedMotion="user" />
       </button>}
     </nav>
     {enabled && chat && <section id="studio-chat" ref={chatPanel} className="chat-panel card glass"
-      aria-label={ru.assistant} tabIndex={-1} onKeyDown={(event) => {
-        if (event.key === 'Escape') {
-          event.stopPropagation()
-          closeChat()
-        }
-      }}>
+      aria-label={ru.assistant} tabIndex={-1}>
       <div className="chat-heading"><strong><Sparkles size={20} aria-hidden="true" />{ru.assistant}</strong>
         <Button type="button" variant="quiet" aria-label={ru.close} onClick={closeChat}><X size={20} aria-hidden="true" /></Button></div>
       <div className="chat-log" aria-live="polite">
