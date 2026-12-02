@@ -1,0 +1,189 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum BookingStatus {
+  HELD
+  PENDING
+  CONFIRMED
+  CANCELLED
+  DONE
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  CANCELLED
+}
+
+model Owner {
+  id           String     @id @default(uuid()) @db.Uuid
+  email        String     @unique
+  passwordHash String
+  consentAt    DateTime
+  createdAt    DateTime   @default(now())
+  business     Business?
+  sessions     Session[]
+}
+
+model Session {
+  tokenHash String   @id
+  ownerId   String   @db.Uuid
+  expiresAt DateTime
+  owner     Owner    @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  @@index([expiresAt])
+}
+
+model Business {
+  id          String    @id @default(uuid()) @db.Uuid
+  ownerId     String?   @unique @db.Uuid
+  owner       Owner?    @relation(fields: [ownerId], references: [id])
+  slug        String    @unique
+  name        String
+  description String    @default("")
+  address     String    @default("")
+  phone       String    @default("")
+  email       String    @default("")
+  timezone    String    @default("Europe/Moscow")
+  demo        Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  services    Service[]
+  hours       WorkingHour[]
+  exceptions  ScheduleException[]
+  bookings    Booking[]
+  images      Media[]
+  subscription Subscription?
+  payments    Payment[]
+  audits      Audit[]
+  renewalEmail Boolean @default(false)
+  push         PushDestination[]
+  telegram    TelegramConnection?
+  renewals    RenewalNotice[]
+}
+
+model Service {
+  id          String   @id @default(uuid()) @db.Uuid
+  businessId  String   @db.Uuid
+  business    Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  name        String
+  description String   @default("")
+  durationMin Int
+  priceRub    Int
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  bookings    Booking[]
+  @@unique([id, businessId])
+  @@index([businessId, active, createdAt])
+}
+
+model WorkingHour {
+  businessId String @db.Uuid
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  weekday    Int
+  opens     String
+  closes    String
+  @@id([businessId, weekday])
+}
+
+model ScheduleException {
+  businessId String @db.Uuid
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  date       String
+  @@id([businessId, date])
+}
+
+model Booking {
+  id            String        @id @default(uuid()) @db.Uuid
+  businessId    String        @db.Uuid
+  business      Business      @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  serviceId     String        @db.Uuid
+  service       Service       @relation(fields: [serviceId, businessId], references: [id, businessId])
+  clientName    String?
+  clientPhone   String?
+  accessHash    String        @unique
+  startsAt      DateTime      @db.Timestamptz(3)
+  endsAt        DateTime      @db.Timestamptz(3)
+  status        BookingStatus @default(CONFIRMED)
+  holdExpiresAt DateTime?
+  consentAt     DateTime?
+  createdAt     DateTime      @default(now())
+  @@index([businessId, startsAt])
+}
+
+model Media {
+  id         String   @id @default(uuid()) @db.Uuid
+  businessId String   @db.Uuid
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  kind       String
+  bytes      Bytes
+  createdAt  DateTime @default(now())
+  @@index([businessId, kind])
+}
+
+model Subscription {
+  businessId       String   @id @db.Uuid
+  business         Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  currentPeriodEnd DateTime
+}
+
+model Payment {
+  id          String        @id @default(uuid()) @db.Uuid
+  businessId  String        @db.Uuid
+  business    Business      @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  providerId  String?       @unique
+  amountRub   Int
+  periodDays  Int
+  status      PaymentStatus @default(PENDING)
+  method      String
+  createdAt   DateTime      @default(now())
+  paidAt      DateTime?
+  @@index([businessId, createdAt])
+}
+
+model Audit {
+  id         String   @id @default(uuid()) @db.Uuid
+  businessId String   @db.Uuid
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  action     String
+  objectId   String?
+  createdAt  DateTime @default(now())
+  @@index([businessId, createdAt])
+}
+
+model RateLimit {
+  key       String   @id
+  count     Int
+  expiresAt DateTime
+  @@index([expiresAt])
+}
+
+model TelegramConnection {
+  businessId  String   @id @db.Uuid
+  business    Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  chatId      String?
+  linkHash    String?  @unique
+  linkExpires DateTime?
+}
+
+model RenewalNotice {
+  businessId String @db.Uuid
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  periodEnd  DateTime
+  channel    String
+  createdAt  DateTime @default(now())
+  @@id([businessId, periodEnd, channel])
+}
+
+model PushDestination {
+  endpoint   String   @id
+  businessId String   @db.Uuid
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  p256dh     String
+  auth       String
+  createdAt  DateTime @default(now())
+  @@index([businessId])
+}
