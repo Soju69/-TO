@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { CalendarDays, Check, ChevronDown, Clock3, Home, LayoutGrid, Link2, MessageCircle, Send, Sparkles, X } from 'lucide-react'
 import { Button, Card, Field, Input } from './ui/control'
 import { dateLabel, message, price, ru } from '@/lib/ru'
@@ -62,6 +62,8 @@ export function PublicInteractions({ slug, services, timezone, today, lastDay, e
   const [clearStatus, setClearStatus] = useState(false)
   const [nav, setNav] = useState('home')
   const [chat, setChat] = useState(false)
+  const chatToggle = useRef<HTMLButtonElement>(null)
+  const chatPanel = useRef<HTMLElement>(null)
   const [question, setQuestion] = useState('')
   const [answers, setAnswers] = useState<{ question: string; answer: ChatAnswer }[]>([])
   const [asking, setAsking] = useState(false)
@@ -135,6 +137,15 @@ export function PublicInteractions({ slug, services, timezone, today, lastDay, e
       .catch((error: Error) => { if (!controller.signal.aborted) setRecordError(message(error.message)) })
     return () => controller.abort()
   }, [activeAccess, online, request, slug])
+
+  useEffect(() => {
+    if (chat) chatPanel.current?.focus({ preventScroll: true })
+  }, [chat])
+
+  function closeChat() {
+    setChat(false)
+    chatToggle.current?.focus({ preventScroll: true })
+  }
 
   function resetChoice() {
     setSelected('')
@@ -279,38 +290,49 @@ export function PublicInteractions({ slug, services, timezone, today, lastDay, e
         {recordError && <p className="error" role="alert">{recordError}</p>}
       </Card>
     </section>
-    <nav className="bottom-nav glass" aria-label={ru.home}>
+    <nav className={'bottom-nav glass' + (enabled ? ' with-chat' : '')} aria-label={ru.navigation}>
       {([{ id: 'home', title: ru.home, Icon: Home }, { id: 'services', title: ru.services, Icon: LayoutGrid },
         { id: 'my-booking', title: ru.myBooking, Icon: CalendarDays }]).map(({ id, title, Icon }) =>
-        <a key={id} href={'#' + id} className={nav === id ? 'selected' : ''} aria-current={nav === id ? 'page' : undefined}>
-          <Icon size={20} aria-hidden="true" /><span>{title}</span>
+        <a key={id} href={'#' + id} className={!chat && nav === id ? 'selected' : ''}
+          aria-current={nav === id ? 'page' : undefined} onClick={() => setChat(false)}>
+          <Icon size={23} strokeWidth={1.65} aria-hidden="true" /><span>{title}</span>
         </a>)}
+      {enabled && <button type="button" ref={chatToggle} className={chat ? 'selected' : ''}
+        aria-label={ru.assistant} aria-expanded={chat} aria-controls={chat ? 'studio-chat' : undefined}
+        onClick={() => chat ? closeChat() : setChat(true)}
+        onKeyDown={(event) => {
+          if (chat && event.key === 'Escape') closeChat()
+        }}>
+        <MessageCircle size={23} strokeWidth={1.65} aria-hidden="true" /><span>{ru.chat}</span>
+      </button>}
     </nav>
-    {enabled && <div className="chat-anchor">
-      {chat ? <Card className="chat-panel" role="region" aria-label={ru.assistant}>
-        <div className="chat-heading"><strong><Sparkles size={20} aria-hidden="true" />{ru.assistant}</strong>
-          <Button type="button" variant="quiet" aria-label={ru.close} onClick={() => setChat(false)}><X size={20} /></Button></div>
-        <div className="chat-log" aria-live="polite">
-          <p>{ru.assistantHint}</p>
-          <p className="muted">{ru.assistantPrivacy}</p>
-          {answers.map((item, index) => <div key={index} className="chat-pair">
-            <p className="chat-question">{item.question}</p><p className="chat-reply">{item.answer.text}</p>
-            {item.answer.choices?.map((choice) => <Button key={choice.startsAt} type="button" variant="outline" disabled={asking} onClick={() => pick(choice)}>
-              <Clock3 size={15} aria-hidden="true" />{choice.label}
-            </Button>)}
-          </div>)}
-          {chatError && <p className="error" role="alert">{chatError}</p>}
-        </div>
-        <div className="row chat-shortcuts">
-          {[ru.nearest, ru.prices].map((item) => <Button key={item} type="button" variant="outline" disabled={asking || !online} onClick={() => ask(item)}>{item}</Button>)}
-        </div>
-        <form className="row chat-form" onSubmit={(event) => { event.preventDefault(); void ask(question) }}>
-          <Input aria-label={ru.assistantAsk} placeholder={ru.assistantAsk} maxLength={350} value={question} onChange={(e) => setQuestion(e.target.value)} />
-          <Button type="submit" aria-label={ru.send} disabled={asking || !online || !question.trim()}><Send size={19} /></Button>
-        </form>
-      </Card> : <Button type="button" variant="outline" className="chat-trigger" onClick={() => setChat(true)}>
-        <MessageCircle size={21} aria-hidden="true" /><span>{ru.assistant}</span>
-      </Button>}
-    </div>}
+    {enabled && chat && <section id="studio-chat" ref={chatPanel} className="chat-panel card glass"
+      aria-label={ru.assistant} tabIndex={-1} onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          event.stopPropagation()
+          closeChat()
+        }
+      }}>
+      <div className="chat-heading"><strong><Sparkles size={20} aria-hidden="true" />{ru.assistant}</strong>
+        <Button type="button" variant="quiet" aria-label={ru.close} onClick={closeChat}><X size={20} aria-hidden="true" /></Button></div>
+      <div className="chat-log" aria-live="polite">
+        <p>{ru.assistantHint}</p>
+        <p className="muted">{demo ? ru.pages.notice : ru.assistantPrivacy}</p>
+        {answers.map((item, index) => <div key={index} className="chat-pair">
+          <p className="chat-question">{item.question}</p><p className="chat-reply">{item.answer.text}</p>
+          {item.answer.choices?.map((choice) => <Button key={choice.startsAt} type="button" variant="outline" disabled={asking} onClick={() => pick(choice)}>
+            <Clock3 size={15} aria-hidden="true" />{choice.label}
+          </Button>)}
+        </div>)}
+        {chatError && <p className="error" role="alert">{chatError}</p>}
+      </div>
+      <div className="row chat-shortcuts">
+        {[ru.nearest, ru.prices].map((item) => <Button key={item} type="button" variant="outline" disabled={asking || !online} onClick={() => ask(item)}>{item}</Button>)}
+      </div>
+      <form className="row chat-form" onSubmit={(event) => { event.preventDefault(); void ask(question) }}>
+        <Input aria-label={ru.assistantAsk} placeholder={ru.assistantAsk} maxLength={350} value={question} onChange={(e) => setQuestion(e.target.value)} />
+        <Button type="submit" aria-label={ru.send} disabled={asking || !online || !question.trim()}><Send size={19} aria-hidden="true" /></Button>
+      </form>
+    </section>}
   </>
 }
