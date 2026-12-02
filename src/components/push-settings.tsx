@@ -23,12 +23,13 @@ export function PushSettings({ keyValue }: { keyValue: string }) {
       if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
         return setStatus(t.pushUnsupported)
       }
+      if (enabled && await Notification.requestPermission() !== 'granted') return setStatus(t.pushDenied)
       const registration = await navigator.serviceWorker.getRegistration()
-      if (!registration?.active) return setStatus(t.pushUnsupported)
-      let subscription = await registration.pushManager.getSubscription()
-      if (enabled) {
-        if (await Notification.requestPermission() !== 'granted') return setStatus(t.pushDenied)
-        subscription ??= await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyValue })
+      const active = registration?.active ? registration : enabled
+        ? await navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.ready) : undefined
+      let subscription = await active?.pushManager.getSubscription()
+      if (enabled && active) {
+        subscription ??= await active.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyValue })
         await save({ action: 'subscribe', ...subscription.toJSON() })
         setStatus(t.pushOn)
       } else {

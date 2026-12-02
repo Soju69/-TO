@@ -50,6 +50,7 @@ h3 { font-size: 1.23rem; }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .glass { background: #121212e8; } }
 .section { margin-top: 58px; scroll-margin-block: 14px; }
 .section-intro { margin-top: 8px; }
+@media screen { .section { content-visibility: auto; contain-intrinsic-block-size: auto 360px; } }
 [data-reveal] { transition: opacity .48s ease, transform .48s ease; }
 .before-reveal { opacity: 0; transform: translateY(18px); }
 [data-reveal]:focus-within { opacity: 1; transform: none; }

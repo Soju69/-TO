@@ -54,6 +54,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: docker build --tag studio-pwa:ci .
+      - run: docker run --rm studio-pwa:ci -e "require('sharp'); require('@prisma/client')"
       - uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # v0.35.0
         with:
           image-ref: studio-pwa:ci

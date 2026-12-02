@@ -31,12 +31,11 @@ export function Reveal({ children }: { children: ReactNode }) {
         }
       })
     }, { threshold: 0.06 })
-    const sections = document.querySelectorAll('[data-reveal]')
+    const sections = Array.from(document.querySelectorAll('[data-reveal]'))
+      .filter((section) => section.getBoundingClientRect().top > innerHeight + 20)
     sections.forEach((section) => {
-      if (section.getBoundingClientRect().top > innerHeight + 20) {
-        section.classList.add('before-reveal')
-        observer.observe(section)
-      }
+      section.classList.add('before-reveal')
+      observer.observe(section)
     })
     return () => { observer.disconnect(); sections.forEach((item) => item.classList.remove('before-reveal')) }
   }, [])

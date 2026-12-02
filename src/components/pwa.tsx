@@ -21,18 +21,22 @@ export function Pwa() {
     navigator.serviceWorker.addEventListener('controllerchange', onController)
     window.addEventListener('beforeinstallprompt', handleInstall)
     window.addEventListener('appinstalled', installed)
-    void navigator.serviceWorker.register('/sw.js').then((registration) => {
-      if (disposed) return
-      if (registration.waiting && navigator.serviceWorker.controller) setWaiting(registration.waiting)
-      registration.addEventListener('updatefound', () => {
-        const worker = registration.installing
-        worker?.addEventListener('statechange', () => {
-          if (!disposed && worker.state === 'installed' && navigator.serviceWorker.controller) setWaiting(registration.waiting ?? worker)
+    const register = () => {
+      void navigator.serviceWorker.register('/sw.js').then((registration) => {
+        if (disposed) return
+        if (registration.waiting && navigator.serviceWorker.controller) setWaiting(registration.waiting)
+        registration.addEventListener('updatefound', () => {
+          const worker = registration.installing
+          worker?.addEventListener('statechange', () => {
+            if (!disposed && worker.state === 'installed' && navigator.serviceWorker.controller) setWaiting(registration.waiting ?? worker)
+          })
         })
-      })
-    }).catch(() => undefined)
+      }).catch(() => undefined)
+    }
+    const timerId = window.setTimeout(register, 1500)
     return () => {
       disposed = true
+      window.clearTimeout(timerId)
       window.removeEventListener('studio-pwa-update', accept)
       navigator.serviceWorker.removeEventListener('controllerchange', onController)
       window.removeEventListener('beforeinstallprompt', handleInstall)
