@@ -38,7 +38,7 @@ export function AuthForm() {
       </>}
       <Field label={ru.email}><Input name="email" type="email" autoComplete="email" required maxLength={254} /></Field>
       <Field label={ru.password}><Input name="password" type="password" autoComplete={register ? 'new-password' : 'current-password'} required minLength={10} maxLength={128} /></Field>
-      {register && <div className="consent"><label><input name="consent" type="checkbox" required /> {ru.consent}</label> <a href="/privacy">{ru.policy}</a></div>}
+      {register && <div className="consent"><label><input name="consent" type="checkbox" required /><span>{ru.consent}</span></label> <a href="/privacy">{ru.policy}</a></div>}
       {error && <p className="error" role="alert">{error}</p>}
       <Button type="submit" disabled={pending}>{pending ? ru.sending : register ? ru.create : ru.enter}</Button>
     </form>

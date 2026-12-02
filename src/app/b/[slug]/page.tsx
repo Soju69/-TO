@@ -46,13 +46,13 @@ export default async function StudioPage({ params }: { params: Promise<{ slug: s
         <span className="brand-mark">{logo ? <Image src={mediaUrl(logo.id)} width={36} height={36} alt="" /> : <CarFront size={21} aria-hidden="true" />}</span>
         <span>{studio.name}</span>
       </a>
-      {studio.demo && <Link href="/owner" className="header-link">{ru.owner}</Link>}
+      {studio.demo && <Link href="/owner" prefetch={false} className="header-link">{ru.owner}</Link>}
       {!studio.demo && studio.phone && <a className="header-link" href={'tel:' + studio.phone}><Phone size={17} aria-hidden="true" /><span>{studio.phone}</span></a>}
     </header>
     <main className="frame">
       <Reveal>
         <section className="hero">
-          {heroUrl ? <Image className="hero-image" src={heroUrl} fill preload sizes="(max-width: 800px) 100vw, 1180px" alt={studio.name} />
+          {heroUrl ? <Image className="hero-image" src={heroUrl} fill loading="eager" fetchPriority="high" sizes="(max-width: 800px) 100vw, 1180px" alt={studio.name} />
             : <div className="hero-placeholder"><CarFront size={100} strokeWidth={0.75} aria-hidden="true" /></div>}
           <div className="hero-scrim" />
           <div className="hero-copy">
@@ -107,6 +107,6 @@ export default async function StudioPage({ params }: { params: Promise<{ slug: s
           lastDay={now.plus({ days: 30 }).toISODate()!} enabled={canBook} />
       </Reveal>
     </main>
-    <footer className="frame site-footer">{studio.demo && <span>{ru.demoNotice}</span>}<Link href="/privacy">{ru.policy}</Link></footer>
+    <footer className="frame site-footer">{studio.demo && <span>{ru.demoNotice}</span>}<Link href="/privacy" prefetch={false}>{ru.policy}</Link></footer>
   </div>
 }

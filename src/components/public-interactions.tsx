@@ -256,7 +256,7 @@ export function PublicInteractions({ slug, services, timezone, today, lastDay, e
             <Field label={ru.name}><Input name="name" autoComplete="name" required minLength={2} maxLength={100} /></Field>
             <Field label={ru.phone}><Input name="phone" type="tel" autoComplete="tel" placeholder="+7 900 000-00-00" required maxLength={30} /></Field>
           </div>
-          <div className="consent"><label><input name="consent" type="checkbox" required /> {ru.consent}</label> <a href="/privacy">{ru.policy}</a></div>
+          <div className="consent"><label><input name="consent" type="checkbox" required /><span>{ru.consent}</span></label> <a href="/privacy">{ru.policy}</a></div>
           {bookingError && <p className="error" role="alert">{bookingError}</p>}
           <Button type="submit" disabled={!selected || !online || submitting}><CalendarDays size={18} aria-hidden="true" />{submitting ? ru.sending : ru.submit}</Button>
         </form>

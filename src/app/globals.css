@@ -97,7 +97,9 @@ select.control { appearance: auto; }
 .select-wrap svg { position: absolute; right: 12px; pointer-events: none; }
 .control::placeholder { color: var(--muted); }
 textarea.control { resize: vertical; }
-.consent, .consent label { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+.consent { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+.consent label { display: grid; grid-template-columns: 19px minmax(0, 1fr); align-items: start; gap: 8px; cursor: pointer; }
+.consent label input { margin-top: 3px; }
 .consent input[type="checkbox"] { width: 19px; height: 19px; accent-color: var(--primary); }
 .fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .fieldset legend { margin-bottom: 7px; }
