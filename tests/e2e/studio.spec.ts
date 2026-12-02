@@ -91,7 +91,7 @@ for (const [width, height] of [[375, 812], [390, 844]]) {
     await page.evaluate(() => scrollTo(0, 120))
     const after = await hero.boundingBox()
     expect(Math.abs(before!.y - after!.y - 120)).toBeLessThan(3)
-    expect(await hero.evaluate((element) => getComputedStyle(element).backdropFilter)).toContain('blur')
+    expect(await page.locator('.hero-info').evaluate((element) => getComputedStyle(element).backdropFilter)).toContain('blur')
     expect(await page.locator('.before-reveal').count()).toBe(0)
     await page.getByRole('heading', { name: 'Моя запись' }).scrollIntoViewIfNeeded()
     await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))

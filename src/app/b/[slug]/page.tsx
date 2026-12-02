@@ -34,7 +34,7 @@ export default async function StudioPage({ params }: { params: Promise<{ slug: s
   const hero = studio.images.find((item) => item.kind === 'hero')
   const logo = studio.images.find((item) => item.kind === 'logo')
   const gallery = studio.images.filter((item) => item.kind === 'gallery')
-  const heroUrl = hero ? mediaUrl(hero.id) : studio.demo ? '/demo-hero.webp' : null
+  const heroUrl = hero ? mediaUrl(hero.id) : null
   const now = DateTime.now().setZone(studio.timezone)
   const canBook = studio.demo || subscriptionState(studio.subscription?.currentPeriodEnd) !== 'expired'
 
@@ -42,6 +42,9 @@ export default async function StudioPage({ params }: { params: Promise<{ slug: s
     logo={logo && <Image src={mediaUrl(logo.id)} width={36} height={36} alt="" />}
     hero={heroUrl && <Image className="hero-image" src={heroUrl} fill loading="eager" fetchPriority="high"
       sizes="(max-width: 800px) 100vw, 1180px" alt={studio.name} />}
+    car={studio.demo && !heroUrl ? <Image className="hero-car" src="/demo-car.webp" width={1440} height={613}
+      loading="eager" fetchPriority="high" alt={ru.location.heroCar} /> : undefined}
+    servicePhotos={studio.demo ? '/demo-service-photos.webp' : undefined}
     ownerLink={<Link href="/owner" prefetch={false} className="header-link">{ru.owner}</Link>}
     gallery={gallery.length ? <div className="service-grid gallery-grid">{gallery.map((image, index) => <div key={image.id} className="gallery-image">
       <Image src={mediaUrl(image.id)} alt={ru.gallery + ' · ' + (index + 1)} fill sizes="(max-width: 640px) 100vw, 400px" />

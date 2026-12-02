@@ -1,6 +1,11 @@
 export const ru = {
   brand: 'Студия',
   home: 'Главная', services: 'Услуги', myBooking: 'Моя запись', owner: 'Кабинет', assistant: 'Ассистент',
+  location: {
+    title: 'Как нас найти', heroCar: 'Графитовый спортивный автомобиль', map: 'Карта OpenStreetMap', showMap: 'Показать карту', hideMap: 'Скрыть карту', openMap: 'Открыть в OpenStreetMap',
+    cityOnly: 'В демо указан только город.', addressMissing: 'Адрес пока не указан', vk: 'ВКонтакте',
+    latitude: 'Широта на карте', longitude: 'Долгота на карте', telegram: 'Ссылка на Telegram', vkUrl: 'Ссылка на ВКонтакте',
+  },
   navigation: 'Навигация по студии',
   book: 'Записаться', booking: 'Запись в студию', about: 'О студии', hours: 'Часы работы', contacts: 'Контакты', gallery: 'Фото работ',
   price: 'Стоимость', duration: 'Длительность', minutes: 'мин', closed: 'Выходной', photoEmpty: 'Фотографии пока не добавлены',

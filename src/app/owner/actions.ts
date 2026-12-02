@@ -70,11 +70,23 @@ export async function save(form: FormData) {
         const object = text(form, 'id')
         switch (operation) {
           case 'profile': {
-            const values = parse(z.object({
+            const coordinate = (min: number, max: number) => z.string().trim().regex(/^(?:-?\d+(?:\.\d+)?(?:e[+-]?\d+)?|)$/i).transform((value) => value === '' ? null : Number(value))
+              .pipe(z.number().min(min).max(max).nullable())
+            const socialUrl = (hostname: RegExp) => z.union([z.literal(''),
+              z.url({ protocol: /^https$/, hostname }).max(300).refine((value) => {
+                const url = new URL(value)
+                return !url.username && !url.password && !url.port && url.pathname.length > 1
+              }),
+            ])
+            const profile = z.object({
               name: z.string().trim().min(2).max(90), description: z.string().trim().max(500),
               address: z.string().trim().max(250), phone: z.union([z.literal(''), phone]),
               email: z.union([z.literal(''), z.email().max(254)]), timezone: zone,
-            }), Object.fromEntries(['name', 'description', 'address', 'phone', 'email', 'timezone'].map((key) => [key, text(form, key)])))
+              mapLatitude: coordinate(-85, 85), mapLongitude: coordinate(-180, 180),
+              telegramUrl: socialUrl(/^t\.me$/), vkUrl: socialUrl(/^(www\.)?vk\.(com|ru)$/),
+            }).refine((value) => (value.mapLatitude === null) === (value.mapLongitude === null))
+            const fields = ['name', 'description', 'address', 'phone', 'email', 'timezone', 'mapLatitude', 'mapLongitude', 'telegramUrl', 'vkUrl']
+            const values = parse(profile, Object.fromEntries(fields.map((key) => [key, text(form, key)])))
             if (values.timezone !== studio.timezone && await tx.booking.count({
               where: { businessId, startsAt: { gt: new Date() }, status: { in: ['HELD', 'PENDING', 'CONFIRMED'] } },
             })) throw new AppError('unavailable')

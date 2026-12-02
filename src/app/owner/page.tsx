@@ -162,6 +162,12 @@ async function Profile({ studio }: { studio: Studio }) {
         <Field label={ru.phone}><Input type="tel" name="phone" defaultValue={studio.phone} maxLength={30} /></Field>
         <Field label={ru.email}><Input type="email" name="email" defaultValue={studio.email} maxLength={254} /></Field>
       </div>
+      <div className="form-grid">
+        <Field label={ru.location.latitude}><Input type="number" step="any" min={-85} max={85} name="mapLatitude" defaultValue={studio.mapLatitude ?? ''} /></Field>
+        <Field label={ru.location.longitude}><Input type="number" step="any" min={-180} max={180} name="mapLongitude" defaultValue={studio.mapLongitude ?? ''} /></Field>
+        <Field label={ru.location.telegram}><Input type="url" name="telegramUrl" defaultValue={studio.telegramUrl} maxLength={300} /></Field>
+        <Field label={ru.location.vkUrl}><Input type="url" name="vkUrl" defaultValue={studio.vkUrl} maxLength={300} /></Field>
+      </div>
       <Field label={t.timezone}><Input name="timezone" defaultValue={studio.timezone} required maxLength={60} /></Field>
       <Button type="submit">{t.save}</Button>
     </Action></Card>

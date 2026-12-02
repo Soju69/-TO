@@ -10,7 +10,8 @@ import { deleteVisit, localNow, localRequest, records } from './local-booking'
 import { studio } from './studio'
 import '../src/app/globals.css'
 
-const heroUrl = new URL('../public/demo-hero.webp', import.meta.url).href
+const carUrl = new URL('../public/demo-car.webp', import.meta.url).href
+const servicePhotos = new URL('../public/demo-service-photos.webp', import.meta.url).href
 const ownerPage = new URLSearchParams(location.search).has('cabinet')
 
 function OwnerPreview() {
@@ -44,7 +45,8 @@ function OwnerPreview() {
 function Demo() {
   const now = localNow()
   return <StudioView studio={studio} canBook demoNotice={ru.pages.notice}
-    hero={<img className="hero-image" src={heroUrl} alt={studio.name} fetchPriority="high" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} />}
+    car={<img className="hero-car" src={carUrl} alt={ru.location.heroCar} fetchPriority="high" width={1440} height={613} />}
+    servicePhotos={servicePhotos}
     ownerLink={<a href="?cabinet" className="header-link">{ru.pages.owner}</a>}
     privacyLink={null}>
     <PublicInteractions slug={studio.slug} services={studio.services} timezone={studio.timezone} today={now.toISODate()!}

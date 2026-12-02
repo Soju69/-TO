@@ -46,6 +46,10 @@ model Business {
   name        String
   description String    @default("")
   address     String    @default("")
+  mapLatitude  Float?
+  mapLongitude Float?
+  telegramUrl  String    @default("")
+  vkUrl        String    @default("")
   phone       String    @default("")
   email       String    @default("")
   timezone    String    @default("Europe/Moscow")

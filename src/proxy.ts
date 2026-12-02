@@ -9,6 +9,7 @@ export function proxy(request: NextRequest) {
     "style-src 'self' 'unsafe-inline'",
     "connect-src 'self'" + (development ? ' ws: wss:' : ''),
     "img-src 'self' data:",
+    "frame-src https://www.openstreetmap.org",
     "font-src 'self'",
     "object-src 'none'",
     "base-uri 'self'",
