@@ -1,9 +1,10 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { CalendarDays, Check, ChevronDown, Clock3, Link2, Send, Sparkles, X } from 'lucide-react'
+import { CalendarDays, Check, Clock3, Link2, Send, Sparkles, X } from 'lucide-react'
 import { CalendarDays as BookingIcon, House as HomeIcon, LayoutGrid as ServicesIcon, MessageCircle as ChatIcon, X as CloseChatIcon } from 'lucide'
 import { MorphIcon } from 'morphicons/react'
+import { BookingCalendar, BookingRail } from './booking-options'
 import { Button, Card, Field, Input } from './ui/control'
 import { dateLabel, message, price, ru } from '@/lib/ru'
 
@@ -252,26 +253,31 @@ export function PublicInteractions({ slug, services, timezone, today, lastDay, e
         <noscript><p>{ru.noJs}</p></noscript>
         {!online && <p role="status" className="notice">{ru.offlineInfo}</p>}
         <form className="form" onSubmit={book}>
-          <div className="form-grid">
-            <Field label={ru.chooseService}>
-              <span className="select-wrap"><select className="control" required value={serviceId} onChange={(e) => { setServiceId(e.target.value); resetChoice() }}>
-                <option value="">{ru.chooseService}</option>
-                {services.map((item) => <option key={item.id} value={item.id}>{item.name} · {price(item.priceRub)}</option>)}
-              </select><ChevronDown size={16} aria-hidden="true" /></span>
-            </Field>
-            <Field label={ru.date}><Input type="date" min={today} max={lastDay} required value={date} onChange={(e) => { setDate(e.target.value); resetChoice() }} /></Field>
+          <BookingRail label={ru.chooseService} className="booking-services">
+            {services.map((item) => <button key={item.id} type="button" className="booking-service"
+              aria-pressed={serviceId === item.id} onClick={() => { setServiceId(item.id); resetChoice() }}>
+              <span className="booking-service-name">{item.name}</span>
+              <span className="booking-service-details"><strong>{price(item.priceRub)}</strong><span>{item.durationMin} {ru.minutes}</span></span>
+            </button>)}
+          </BookingRail>
+          <div className="booking-schedule">
+            <BookingCalendar date={date} today={today} lastDay={lastDay} onChange={(value) => { setDate(value); resetChoice() }} />
+            <div className="booking-time">
+              <BookingRail label={ru.chooseTime} className="slots">
+                {!serviceId ? <p className="muted">{ru.bookingUi.pickServiceFirst}</p>
+                  : !online ? <p className="muted">{ru.offlineInfo}</p>
+                  : slotResult?.key !== slotKey ? <p className="muted" role="status">{ru.loading}</p>
+                  : slotResult.error ? <p role="alert">{slotResult.error}</p>
+                  : slots.length === 0 ? <p className="muted">{ru.noSlots}</p>
+                  : slots.map((slot) => <Button key={slot.startsAt} type="button" variant={selected === slot.startsAt ? 'primary' : 'outline'}
+                    aria-pressed={selected === slot.startsAt} onClick={() => { if (hold && selected !== slot.startsAt) setHold(undefined); setSelected(slot.startsAt) }}>
+                    {slot.label}
+                  </Button>)}
+              </BookingRail>
+              {hold && <p className="muted">{ru.hold}</p>}
+              {service && selected && <p className="booking-selection" role="status">{service.name} · {dateLabel(selected, timezone)}</p>}
+            </div>
           </div>
-          {serviceId && date && online && <fieldset className="fieldset">
-            <legend>{ru.chooseTime}</legend>
-            {slotResult?.key !== slotKey ? <p className="muted">{ru.loading}</p>
-              : slotResult.error ? <p role="alert">{slotResult.error}</p>
-              : slots.length === 0 ? <p className="muted">{ru.noSlots}</p>
-              : <div className="slots">{slots.map((slot) => <Button key={slot.startsAt} type="button" variant={selected === slot.startsAt ? 'primary' : 'outline'}
-                aria-pressed={selected === slot.startsAt} onClick={() => { if (hold && selected !== slot.startsAt) setHold(undefined); setSelected(slot.startsAt) }}>
-                {slot.label}
-              </Button>)}</div>}
-            {hold && <p className="muted">{ru.hold}</p>}
-          </fieldset>}
           {!demo && <div className="form-grid">
             <Field label={ru.name}><Input name="name" autoComplete="name" required minLength={2} maxLength={100} /></Field>
             <Field label={ru.phone}><Input name="phone" type="tel" autoComplete="tel" placeholder="+7 900 000-00-00" required maxLength={30} /></Field>

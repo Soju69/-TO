@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
-import { ArrowUpRight, CalendarDays, CarFront, Clock3, Droplets, Image as ImageIcon, Mail, MapPin, Phone, Send, ShieldCheck, Sparkles } from 'lucide-react'
+import { ArrowUpRight, CarFront, Clock3, Droplets, Image as ImageIcon, Mail, MapPin, Phone, Send, ShieldCheck, Sparkles } from 'lucide-react'
 import { price, ru } from '@/lib/ru'
 import { Reveal } from './public-interactions'
+import { FooterDotCar, StudioHero } from './studio-hero'
 import { StudioMap } from './studio-map'
 import { Button, Card } from './ui/control'
 
@@ -32,27 +33,16 @@ export function StudioView({ studio, canBook, logo, hero, car, servicePhotos, ow
       {studio.demo && ownerLink}
       {!studio.demo && studio.phone && <a className="header-link" href={'tel:' + studio.phone}><Phone size={17} aria-hidden="true" /><span>{studio.phone}</span></a>}
     </header>
-    <main className="frame">
+    <main className="frame studio-main">
       <Reveal>
-        <section className={'hero' + (car ? ' hero-with-car' : '')}>
-          {car ? <div className="hero-car-stage">{car}</div> : hero ?? <div className="hero-placeholder"><CarFront size={100} strokeWidth={0.75} aria-hidden="true" /></div>}
-          <div className="hero-scrim" />
-          <div className="hero-info glass">
-            <div className="hero-copy">
-              {studio.demo && <p className="hero-category">{ru.demo}</p>}
-              <h1>{studio.name}</h1>
-              {studio.description && <p>{studio.description}</p>}
-            </div>
-            {canBook && <a href="#booking" className="hero-book"><CalendarDays size={18} aria-hidden="true" />{ru.book}</a>}
-          </div>
-        </section>
+        <StudioHero name={studio.name} description={studio.description} photo={hero} car={car} canBook={canBook} />
 
         <section id="services" className="section" data-reveal>
           <h2>{ru.services}</h2><p className="muted section-intro">{ru.servicesIntro}</p>
-          {studio.services.length ? <div className="service-grid">{studio.services.map((item, index) => {
+          {studio.services.length ? <div className="service-catalog">{studio.services.map((item, index) => {
             const Icon = serviceIcons[index % serviceIcons.length]
             const photoIndex = index % serviceIcons.length
-            return <Card className="service-card" key={item.id}>
+            return <Card className={'service-card' + (index === 0 ? ' service-lead' : '')} key={item.id}>
               <div className="service-visual" aria-hidden="true"
                 style={servicePhotos ? { backgroundImage: 'url(' + servicePhotos + ')', backgroundPosition: (photoIndex * 50) + '% center' } : undefined}>
                 {!servicePhotos && <Icon size={34} strokeWidth={1.2} />}
@@ -93,9 +83,9 @@ export function StudioView({ studio, canBook, logo, hero, car, servicePhotos, ow
       </Reveal>
     </main>
     <footer className="frame site-footer">
-      <CarFront className="footer-car" size={260} strokeWidth={.45} aria-hidden="true" />
+      <FooterDotCar />
       <div className="footer-content">
-        <h2>{ru.contacts}</h2>
+        <strong className="footer-name">{studio.name}</strong>
         <address className="footer-contacts">
           {studio.address && <span><MapPin size={17} aria-hidden="true" />{studio.address}</span>}
           {studio.phone && <a href={'tel:' + studio.phone}><Phone size={17} aria-hidden="true" />{studio.phone}</a>}
@@ -106,6 +96,7 @@ export function StudioView({ studio, canBook, logo, hero, car, servicePhotos, ow
           {studio.telegramUrl && <a href={studio.telegramUrl} target="_blank" rel="noopener noreferrer"><Send size={16} aria-hidden="true" />Telegram</a>}
           {studio.vkUrl && <a href={studio.vkUrl} target="_blank" rel="noopener noreferrer"><ArrowUpRight size={16} aria-hidden="true" />{ru.location.vk}</a>}
         </div>}
+        {studio.demo && demoNotice && <p className="footer-meta">{ru.pages.contactsSample}</p>}
         {(studio.demo || privacyLink) && <div className="footer-meta">
           {studio.demo && <span>{demoNotice ?? ru.demoNotice}</span>}{privacyLink}
         </div>}

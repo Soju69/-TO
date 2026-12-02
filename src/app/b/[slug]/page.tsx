@@ -38,11 +38,12 @@ export default async function StudioPage({ params }: { params: Promise<{ slug: s
   const now = DateTime.now().setZone(studio.timezone)
   const canBook = studio.demo || subscriptionState(studio.subscription?.currentPeriodEnd) !== 'expired'
 
-  return <StudioView studio={studio} canBook={canBook}
+  const displayStudio = studio.demo ? { ...studio, description: ru.pages.heroDescription } : studio
+  return <StudioView studio={displayStudio} canBook={canBook}
     logo={logo && <Image src={mediaUrl(logo.id)} width={36} height={36} alt="" />}
     hero={heroUrl && <Image className="hero-image" src={heroUrl} fill loading="eager" fetchPriority="high"
       sizes="(max-width: 800px) 100vw, 1180px" alt={studio.name} />}
-    car={studio.demo && !heroUrl ? <Image className="hero-car" src="/demo-car.webp" width={1440} height={613}
+    car={studio.demo && !heroUrl ? <Image className="hero-car" src="/demo-car.webp" width={1440} height={480}
       loading="eager" fetchPriority="high" alt={ru.location.heroCar} /> : undefined}
     servicePhotos={studio.demo ? '/demo-service-photos.webp' : undefined}
     ownerLink={<Link href="/owner" prefetch={false} className="header-link">{ru.owner}</Link>}

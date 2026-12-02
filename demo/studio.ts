@@ -1,11 +1,15 @@
+import { ru } from '@/lib/ru'
+
 export const studio = {
   slug: 'pages-demo',
   demo: true,
   name: 'Контур Детейлинг',
-  description: 'Профессиональный уход за автомобилем. Выберите услугу и запишитесь на удобное время.',
+  description: ru.pages.heroDescription,
   address: 'Москва',
-  phone: '',
-  email: '',
+  phone: '+7 000 000-00-00',
+  email: 'hello@kontur.example',
+  telegramUrl: 'https://telegram.org/',
+  vkUrl: 'https://vk.com/',
   timezone: 'Europe/Moscow',
   hours: Array.from({ length: 7 }, (_, index) => ({ weekday: index + 1, opens: '09:00', closes: '21:00' })),
   services: [

@@ -45,7 +45,7 @@ function OwnerPreview() {
 function Demo() {
   const now = localNow()
   return <StudioView studio={studio} canBook demoNotice={ru.pages.notice}
-    car={<img className="hero-car" src={carUrl} alt={ru.location.heroCar} fetchPriority="high" width={1440} height={613} />}
+    car={<img className="hero-car" src={carUrl} alt={ru.location.heroCar} fetchPriority="high" width={1440} height={480} />}
     servicePhotos={servicePhotos}
     ownerLink={<a href="?cabinet" className="header-link">{ru.pages.owner}</a>}
     privacyLink={null}>
