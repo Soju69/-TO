@@ -67,7 +67,7 @@ function answer(input: Input) {
       .flat().slice(0, 4).map(({ startsAt }) => ({ serviceId: service.id, startsAt, label: dateLabel(startsAt, studio.timezone) }))
     return { text: choices.length ? service.name + ' · ' + ru.chooseTime : ru.noNextTimes, choices }
   }
-  if (/график|часы|открыт|рабоч/.test(question)) return { text: 'Ежедневно · 09:00–21:00' }
+  if (/график|часы|открыт|рабоч/.test(question)) return { text: studio.contacts.hours }
   if (/адрес|где|контакт/.test(question)) return { text: studio.address }
   if (named || /цен|услуг|стоим|сколько/.test(question)) {
     return { text: (named ? [named] : studio.services).map((service) => service.name + ' · ' + price(service.priceRub) + '\n' + service.description).join('\n\n') }
@@ -87,7 +87,7 @@ export const localRequest: StudioRequest = async <T>(_slug: string, operation: s
     case 'record': {
       const record = records().find((item) => item.access === input.access)
       if (!record) throw new Error('notFound')
-      response = { ...record, service: studio.services.find((item) => item.id === record.serviceId)?.name,
+      response = { ...record, service: studio.services.find((item) => item.id === record.serviceId)?.name ?? (record.serviceId === 'wash' ? 'Детейлинг-мойка' : 'Услуга'),
         timezone: studio.timezone, status: 'CONFIRMED' }
       break
     }

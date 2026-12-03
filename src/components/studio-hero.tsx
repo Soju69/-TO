@@ -11,6 +11,17 @@ const ribs = 'data:image/svg+xml,' + encodeURIComponent(
   '<rect width="1280" height="760" fill="url(#ribs)"/></svg>',
 )
 
+export function RibbedGlassFilter({ id }: { id: string }) {
+  return <svg className="hero-filter" aria-hidden="true" width="0" height="0">
+      <defs>
+        <filter id={id} x="0%" y="0%" width="100%" height="100%" colorInterpolationFilters="sRGB">
+          <feImage href={ribs} preserveAspectRatio="none" result="ribs" />
+          <feDisplacementMap in="SourceGraphic" in2="ribs" scale={26} xChannelSelector="R" yChannelSelector="G" />
+        </filter>
+      </defs>
+    </svg>
+}
+
 export function StudioHero({ name, description, photo, car, canBook }: {
   name: string; description: string; photo?: ReactNode; car?: ReactNode; canBook: boolean;
 }) {
@@ -18,14 +29,7 @@ export function StudioHero({ name, description, photo, car, canBook }: {
 
   return <section className={'hero' + (car ? ' hero-with-car' : '')} aria-labelledby="studio-title">
     <div className="hero-scene">{visual}</div>
-    <svg className="hero-filter" aria-hidden="true" width="0" height="0">
-      <defs>
-        <filter id="studio-ribbed-glass" x="0%" y="0%" width="100%" height="100%" colorInterpolationFilters="sRGB">
-          <feImage href={ribs} preserveAspectRatio="none" result="ribs" />
-          <feDisplacementMap in="SourceGraphic" in2="ribs" scale={26} xChannelSelector="R" yChannelSelector="G" />
-        </filter>
-      </defs>
-    </svg>
+    <RibbedGlassFilter id="studio-ribbed-glass" />
     <div className="hero-refraction" aria-hidden="true"><div className="hero-scene">{visual}</div></div>
     <div className="hero-info">
       <div className="hero-copy">

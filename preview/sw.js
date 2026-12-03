@@ -1,8 +1,8 @@
 
 const prefix = 'studio-pages:';
-const current = prefix + '81acf596fe45';
+const current = prefix + '9eccb9917370';
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(current).then(cache => cache.addAll(["./","./manifest.webmanifest","./icon-192.png","./icon-512.png","./assets/demo-car-BNfauUD_.webp","./assets/demo-service-photos-BXwVEANS.webp","./assets/index-DCRyX1Po.css","./assets/index-nLn8T8Cw.js","./assets/region-Cg43PbwN.js"])).then(() => self.skipWaiting()));
+  event.waitUntil(caches.open(current).then(cache => cache.addAll(["./","./manifest.webmanifest","./icon-192.png","./icon-512.png","./assets/hero-small-fyBwexX3.webp","./assets/index-C3PL9Fog.js","./assets/index-D021q3cX.css"])).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', event => {
   event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key.startsWith(prefix) && key !== current).map(key => caches.delete(key)))).then(() => self.clients.claim()));
@@ -12,5 +12,11 @@ self.addEventListener('fetch', event => {
   if (request.method !== 'GET' || !request.url.startsWith(self.registration.scope)) return;
   event.respondWith(caches.open(current).then(cache => request.mode === 'navigate'
     ? fetch(request).catch(() => cache.match('./'))
-    : cache.match(request).then(response => response || fetch(request))));
+    : cache.match(request).then(cached => cached || fetch(request).then(response => {
+      if (response.ok && new URL(request.url).pathname.includes('/assets/')) {
+        const copy = response.clone();
+        event.waitUntil(cache.put(request, copy).catch(() => undefined));
+      }
+      return response;
+    }))));
 });
