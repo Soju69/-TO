@@ -15,8 +15,8 @@ export default defineConfig({
     transformIndexHtml: {
       order:'post',
       handler(_html, context) {
-        const image = Object.keys(context.bundle ?? {}).find(file => /demo-car-.*\.webp$/.test(file))
-        const imageSmall = Object.keys(context.bundle ?? {}).find(file => /hero-small-.*\.webp$/.test(file))
+        const image = Object.keys(context.bundle ?? {}).find(file => /contour-coupe-(?!small-).*\.webp$/.test(file))
+        const imageSmall = Object.keys(context.bundle ?? {}).find(file => /contour-coupe-small-.*\.webp$/.test(file))
         return [
           {tag:'meta',attrs:{charset:'UTF-8'},injectTo:'head-prepend'},
           {tag:'title',children:metadata.title,injectTo:'head-prepend'},

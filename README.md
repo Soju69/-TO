@@ -75,3 +75,7 @@ npm run test:e2e
 Консультация в демо использует локальный каталог и тестовые слоты. В рабочей версии тот же интерфейс вызывает POST `assistant` через `bookingEndpoint` с `{question,serviceId}` и ожидает `{text,choices?:[{serviceId,startsAt,label}]}`. Опциональная LLM настраивается на сервере через `LLM_BASE_URL`, `LLM_API_KEY` и `LLM_MODEL`.
 
 Hero использует Liquid Metal из VengeanceUI (MIT) и Aurora из React Bits. У Aurora есть отдельное ограничение на продажу и распространение компонента в составе шаблонов. Условия приложены в [docs/react-bits-license.md](docs/react-bits-license.md) и [docs/vengeance-ui-license.txt](docs/vengeance-ui-license.txt).
+
+В текущем варианте сравнение, калькулятор, портфолио, отзывы, гарантии и FAQ отключены в `theme.config.ts`. Демо-кабинет позволяет проверить обработку, подтверждение и отмену записи. Для проверки откройте его в другой вкладке того же браузера. График в `content/studio.json` используется в футере и при расчёте местных демо-слотов. Контактные ссылки выводятся, когда заполнены поля `phone`, `telegram`, `whatsapp` и `max`.
+
+HoloMosaic из React Bits используется в консультации и футере. Лицензия для компонентов React Bits приведена в [docs/react-bits-license.md](docs/react-bits-license.md).

@@ -2,7 +2,7 @@ import { useState, type CSSProperties } from 'react'
 import { BadgeCheck, ClipboardCheck, Eye, Layers3, MapPin, ScanLine, ShieldCheck, Star, ZoomIn } from 'lucide-react'
 import { StudioMap } from '@/components/studio-map'
 import { theme } from '../../theme.config'
-import { Accordion, Badge, Button, Card, Dialog, SectionHead, services } from './ui'
+import { Accordion, Badge, Button, Card, Dialog, LinkButton, SectionHead, Select, classes, getEstimate, money, services, type Selection } from './ui'
 import { Photo } from './media'
 
 const {content,copy,sections} = theme
@@ -27,6 +27,40 @@ export function Comparison() {
   </section>
 }
 
+export function Process() {
+  return <section className="p-section" data-enter aria-labelledby="process-title">
+    <SectionHead id="process-title" title={copy.process} />
+    <ol className="p-process">{content.process.map((item,index) => {
+      const Icon = processIcons[index % processIcons.length]
+      return <li key={item.title}>
+        <Icon className="p-process-art" aria-hidden="true" strokeWidth={.85}/>
+        <div><h3>{item.title}</h3><p>{item.description}</p></div>
+      </li>
+    })}</ol>
+  </section>
+}
+
+export function Calculator({ onChoose }: {onChoose: (choice: Selection) => void}) {
+  const [choice, setChoice] = useState({serviceId:services[0]?.id ?? '',classId:classes[0]?.id ?? ''})
+  const amount = getEstimate(choice)
+  return <section className="p-section p-calc" id="calculator" data-enter aria-labelledby="calc-title">
+    <Card>
+      <SectionHead title={copy.calculator} id="calc-title" description={copy.calculatorDescription} />
+      <div className="p-calc-inputs">
+        <Select label="Класс авто" value={choice.classId} onChange={event => setChoice({...choice,classId:event.target.value})}>
+          {classes.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+        </Select>
+        <Select label="Услуга" value={choice.serviceId} onChange={event => setChoice({...choice,serviceId:event.target.value})}>
+          {services.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+        </Select>
+      </div>
+      <div className="p-calc-total"><output aria-live="polite">{amount === null ? '—' : 'от ' + money(amount)}</output>
+        {sections.booking && <LinkButton href="#booking" onClick={() => onChoose(choice)}>{copy.book}</LinkButton>}
+      </div>
+    </Card>
+  </section>
+}
+
 export function PartnersAndProof() {
   const [filter, setFilter] = useState('all')
   const [opened, setOpened] = useState<string>()
@@ -34,13 +68,6 @@ export function PartnersAndProof() {
   const openPhoto = content.portfolio.find(item => item.image === opened)
   const filters = services.filter(service => content.portfolio.some(item => item.serviceId === service.id))
   return <>
-    {sections.process && content.process.length > 0 && <section className="p-section" data-enter aria-labelledby="process-title">
-      <SectionHead id="process-title" title={copy.process} />
-      <ol className="p-process">{content.process.map((item,index) => {
-        const Icon = processIcons[index % processIcons.length]
-        return <li key={item.title}><Icon aria-hidden="true"/><h3>{item.title}</h3><p>{item.description}</p></li>
-      })}</ol>
-    </section>}
     {sections.portfolio && content.portfolio.length > 0 && <section className="p-section" id="portfolio" data-enter aria-labelledby="portfolio-title">
       <SectionHead id="portfolio-title" title={theme.isDemo ? copy.portfolioDemo : copy.portfolio} description={theme.isDemo ? 'Иллюстративные фотографии услуг.' : undefined} />
       <div className="p-tabs p-snap" role="group" aria-label="Фильтр работ">

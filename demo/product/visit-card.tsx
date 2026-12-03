@@ -1,0 +1,80 @@
+import { useEffect, useState } from 'react'
+import { CalendarDays, CarFront, MapPin } from 'lucide-react'
+import { theme } from '../../theme.config'
+import { Badge, money } from './ui'
+
+const tokenKey = 'studio-record:pages-demo'
+const historyKey = tokenKey + ':summary'
+const statuses: Record<string, string> = { PENDING:'В обработке',CONFIRMED:'Подтверждена',CANCELLED:'Отменена',DONE:'Завершена' }
+
+export type VisitSummary = {
+  access: string; startsAt: string; service: string; status: string; timezone?: string; carClass?: string; priceRub?: number
+}
+
+export function useLatestVisit() {
+  const [visit, setVisit] = useState<VisitSummary>()
+  useEffect(() => {
+    let stopped = false
+    let generation = 0
+    async function refresh() {
+      const current = ++generation
+      try {
+        const cached = JSON.parse(localStorage.getItem(historyKey) ?? '[]') as VisitSummary[]
+        const last = localStorage.getItem(tokenKey)
+        const tokens = [...new Set([last, ...cached.map(item => item.access)].filter((value): value is string => Boolean(value)))].slice(0,8)
+        if (!tokens.length) {
+          if (!stopped && current === generation) setVisit(undefined)
+          return
+        }
+        const {request} = await import('./request')
+        const list = (await Promise.all(tokens.map(async access => {
+          try {
+            return {...cached.find(item => item.access === access), ...await request<Omit<VisitSummary,'access'>>('record',{access}), access}
+          } catch (error) {
+            if (error instanceof Error && error.message === 'notFound') return undefined
+            return cached.find(item => item.access === access)
+          }
+        }))).filter((item): item is VisitSummary => Boolean(item))
+        const next = list.filter(item => Date.parse(item.startsAt) >= Date.now() && ['PENDING','CONFIRMED'].includes(item.status))
+          .sort((a,b) => Date.parse(a.startsAt) - Date.parse(b.startsAt))[0]
+        if (!stopped && current === generation) setVisit(next ?? list[0])
+      } catch {
+        // The current card remains available during a temporary request failure.
+      }
+    }
+    const sync = (event: StorageEvent) => { if (!event.key || [tokenKey,historyKey,'studio-pages-demo:visits'].includes(event.key)) void refresh() }
+    const focus = () => { if (!document.hidden) void refresh() }
+    void refresh()
+    const timer = theme.isDemo ? undefined : window.setInterval(focus, 60000)
+    window.addEventListener('storage',sync)
+    window.addEventListener('focus',focus)
+    return () => { stopped = true; window.removeEventListener('storage',sync);window.removeEventListener('focus',focus);clearInterval(timer) }
+  }, [])
+
+  function saveVisit(summary: VisitSummary) {
+    setVisit(previous => previous && ['PENDING','CONFIRMED'].includes(previous.status) && Date.parse(previous.startsAt) >= Date.now()
+      && Date.parse(previous.startsAt) < Date.parse(summary.startsAt) ? previous : summary)
+    try {
+      const previous = localStorage.getItem(historyKey)
+      const list = previous ? JSON.parse(previous) as VisitSummary[] : []
+      localStorage.setItem(tokenKey,summary.access)
+      localStorage.setItem(historyKey,JSON.stringify([summary,...list.filter(item => item.access !== summary.access)].slice(0,8)))
+    } catch { /* The active session still shows the booking. */ }
+  }
+
+  return {visit, saveVisit}
+}
+
+export function VisitCard({ visit }: {visit: VisitSummary}) {
+  const date = new Intl.DateTimeFormat('ru-RU',{dateStyle:'long',timeStyle:'short',timeZone:visit.timezone ?? theme.content.studio.timezone})
+  return <article className="p-visit-card" aria-label="Ближайшая запись">
+    <div className="p-visit-content">
+      <span aria-live="polite"><Badge><span className="p-visit-indicator" data-status={visit.status}/>{statuses[visit.status] ?? 'Статус уточняется'}</Badge></span>
+      <h2>{visit.service}</h2>
+      <p><CalendarDays size={17} aria-hidden="true"/><time dateTime={visit.startsAt}>{date.format(new Date(visit.startsAt))}</time></p>
+      {visit.carClass && <p><CarFront size={17} aria-hidden="true"/>{visit.carClass}</p>}
+      <p><MapPin size={17} aria-hidden="true"/>{theme.content.studio.contacts.address}</p>
+      {visit.priceRub !== undefined && <p>Ориентир от {money(visit.priceRub)}</p>}
+    </div>
+  </article>
+}

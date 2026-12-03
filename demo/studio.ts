@@ -11,6 +11,6 @@ export const studio = {
   phone: data.contacts.phone,
   email: '',
   telegramUrl: data.contacts.telegram,
-  hours: Array.from({ length: 7 }, (_, index) => ({ weekday: index + 1, opens: data.contacts.opens, closes: data.contacts.closes })),
+  hours: Array.from({ length: 7 }, (_, index) => ({ weekday: index + 1, ...(index < 5 ? data.contacts.weekdays : data.contacts.weekends) })),
   services,
 }

@@ -4,7 +4,7 @@ import Lenis from 'lenis'
 export function setupMotion() {
   const preference = matchMedia('(prefers-reduced-motion: reduce)')
   if (preference.matches) return () => undefined
-  const lenis = new Lenis({ autoRaf: true, anchors: { offset: -86 }, smoothWheel: false })
+  const lenis = new Lenis({ autoRaf: true, anchors: { offset: -26 }, smoothWheel: false })
   const seen = new WeakSet<HTMLElement>()
   const viewport = new IntersectionObserver(entries => {
     for (const entry of entries) {

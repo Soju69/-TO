@@ -2,8 +2,9 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ArrowUp, CalendarDays, Sparkles } from 'lucide-react'
 import { TextGenerateEffect } from '@/components/ui/text-generate-effect'
 import { theme } from '../../theme.config'
+import { Mosaic } from './mosaic'
 import { request } from './request'
-import { Button, SectionHead, services } from './ui'
+import { Button, services } from './ui'
 
 type Choice = {serviceId: string; startsAt: string; label: string}
 type Answer = {text: string; choices?: Choice[]; serviceId?: string; serviceIds?: string[]}
@@ -11,6 +12,8 @@ type Exchange = {id: number; question: string; answer: Answer}
 const suggested = ['Сколько стоит керамика?', 'Чем PPF отличается от керамики?', 'Когда можно записаться?']
 
 export default function Consultation({ onBook }: {onBook: (serviceId: string, startsAt?: string) => void}) {
+  const [open, setOpen] = useState(false)
+  const heading = useRef<HTMLHeadingElement>(null)
   const [question, setQuestion] = useState('')
   const [messages, setMessages] = useState<Exchange[]>([])
   const [loading, setLoading] = useState(false)
@@ -22,6 +25,7 @@ export default function Consultation({ onBook }: {onBook: (serviceId: string, st
   const shouldScroll = useRef(false)
 
   useEffect(() => () => pending.current?.abort(), [])
+  useEffect(() => { if (open) heading.current?.focus({preventScroll:true}) },[open])
   useEffect(() => {
     if (shouldScroll.current && log.current) log.current.scrollTop = log.current.scrollHeight
   }, [messages, loading])
@@ -57,8 +61,11 @@ export default function Consultation({ onBook }: {onBook: (serviceId: string, st
   }
 
   return <section className="p-section p-consultation" aria-labelledby="consultation-title">
-    <SectionHead title="Консультация" id="consultation-title" description="Узнайте, какая услуга подойдёт вашему авто, и выберите время визита." />
-    <div className="p-chat p-card">
+    <div className="p-consultation-stage p-card" data-open={open}>
+      <Mosaic variant="consultation"/>
+      {open ? <>
+      <h2 id="consultation-title" ref={heading} tabIndex={-1}>AI-консультация</h2>
+      <div className="p-chat">
       <div className="p-chat-log" role="log" aria-label="Переписка со студией" ref={log} tabIndex={0}>
         <div className="p-chat-answer">
           <Sparkles size={20} aria-hidden="true"/>
@@ -90,6 +97,12 @@ export default function Consultation({ onBook }: {onBook: (serviceId: string, st
         <input aria-label="Ваш вопрос" maxLength={350} value={question} onChange={event => setQuestion(event.target.value)} placeholder="Ваш вопрос об услугах"/>
         <Button aria-label="Отправить вопрос" type="submit" disabled={!question.trim() || loading}><ArrowUp size={21} aria-hidden="true"/></Button>
       </form>
+      </div>
+      </> : <div className="p-consultation-intro">
+        <Sparkles size={27} aria-hidden="true"/>
+        <h2 id="consultation-title">AI-консультация</h2>
+        <Button onClick={() => setOpen(true)}>Начать</Button>
+      </div>}
     </div>
   </section>
 }

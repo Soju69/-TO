@@ -1,5 +1,6 @@
-import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react'
-import { ChevronDown, X } from 'lucide-react'
+import { useEffect, useRef, type ButtonHTMLAttributes, type ComponentProps, type ReactNode, type SelectHTMLAttributes } from 'react'
+import { ArrowRight, ChevronDown, X } from 'lucide-react'
+import { LiquidMetalButton } from '@/components/ui/liquid-metal'
 import { theme } from '../../theme.config'
 
 export const money = (value: number) => new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', maximumFractionDigits: 0 }).format(value)
@@ -15,6 +16,11 @@ export const getEstimate = (selection: Selection) => {
 type Variant = 'primary' | 'secondary' | 'ghost'
 export function Button({ variant = 'primary', className = '', ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant }) {
   return <button type="button" className={`p-button p-${variant} ${className}`} {...props} />
+}
+export function MetalAction({className = '', ...props}: ComponentProps<typeof LiquidMetalButton>) {
+  return <LiquidMetalButton className={'p-metal-action dark ' + className} size="sm"
+    metalConfig={{colorBack:'#62686b',colorTint:'#e0e5e9'}}
+    icon={<ArrowRight className="w-5 h-5" aria-hidden="true"/>} {...props}/>
 }
 export function LinkButton({ href, variant = 'primary', children, onClick, label, className = '' }: {href: string; variant?: Variant; children: ReactNode; onClick?: () => void; label?: string; className?: string}) {
   return <a className={`p-button p-${variant} ${className}`} href={href} aria-label={label} onClick={onClick}>{children}</a>

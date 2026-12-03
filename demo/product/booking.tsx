@@ -3,15 +3,16 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { Controller, useForm } from 'react-hook-form'
 import { DateTime } from 'luxon'
 import { z } from 'zod'
-import { CalendarDays, Check, ChevronLeft } from 'lucide-react'
+import { CalendarDays, Check, ChevronDown, ChevronLeft } from 'lucide-react'
 import { BookingCalendar, BookingRail } from '@/components/booking-options'
 import { dateLabel } from '@/lib/ru'
 import { theme } from '../../theme.config'
 import { localNow } from '../local-booking'
 import { studio } from '../studio'
-import { Badge, Button, Card, SectionHead, Select, Toast, classes, getEstimate, money, services, type Selection } from './ui'
+import { Badge, Button, Card, MetalAction, SectionHead, Toast, classes, getEstimate, money, services, type Selection } from './ui'
 import { goal } from './analytics'
 import { request } from './request'
+import type { VisitSummary } from './visit-card'
 
 const schema = z.object({
   name: z.string().trim().min(2, 'Введите имя, минимум 2 символа.').max(100, 'Сократите имя до 100 символов.'),
@@ -23,7 +24,6 @@ type Slot = { startsAt: string; label: string }
 type SlotState = { key: string; data?: Slot[]; error?: string }
 type VisitResult = { access: string; startsAt: string; status: string }
 type Success = { start: string; service: string; minutes: number; access: string }
-const recordKey = 'studio-record:' + studio.slug
 const steps = ['Услуга', 'Дата и время', 'Контакты']
 
 function phoneMask(value: string) {
@@ -50,8 +50,37 @@ function downloadCalendar(item: Success) {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-export default function Booking({ selection, onSelection, channels, suggestedTime }: {
-  selection: Selection; onSelection: (next: Selection) => void; channels: React.ReactNode; suggestedTime?: string
+function ClassPicker({ value, onChange }: {value: string; onChange: (choice: string) => void}) {
+  const dropdown = useRef<HTMLDetailsElement>(null)
+  const summary = useRef<HTMLElement>(null)
+  return <div className="p-field">
+    <span id="car-class-label">Класс автомобиля</span>
+    <details className="p-class-picker" ref={dropdown}
+      onBlur={event => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) event.currentTarget.open = false
+      }}
+      onKeyDown={event => {
+        if (event.key === 'Escape' && event.currentTarget.open) {
+          event.currentTarget.open = false
+          summary.current?.focus()
+        }
+      }}>
+      <summary ref={summary} aria-labelledby="car-class-label car-class-value">
+        <span id="car-class-value">{classes.find(item => item.id === value)?.name ?? 'Выбрать класс'}</span><ChevronDown size={18} aria-hidden="true"/>
+      </summary>
+      <div className="p-class-options" role="group" aria-labelledby="car-class-label">
+        {classes.map(item => <button type="button" key={item.id} aria-pressed={item.id === value} onClick={() => {
+          onChange(item.id)
+          if (dropdown.current) dropdown.current.open = false
+          summary.current?.focus()
+        }}>{item.name}{item.id === value && <Check size={17} aria-hidden="true"/>}</button>)}
+      </div>
+    </details>
+  </div>
+}
+
+export default function Booking({ selection, onSelection, suggestedTime, onBooked }: {
+  selection: Selection; onSelection: (next: Selection) => void; suggestedTime?: string; onBooked: (visit: VisitSummary) => void
 }) {
   const now = localNow()
   const today = now.toISODate()!
@@ -62,7 +91,6 @@ export default function Booking({ selection, onSelection, channels, suggestedTim
   const [retry, setRetry] = useState(0)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState<Success>()
-  const [saved, setSaved] = useState<Success>()
   const [started, setStarted] = useState(false)
   const [online, setOnline] = useState(() => navigator.onLine)
   const moveFocus = useRef(false)
@@ -79,18 +107,6 @@ export default function Booking({ selection, onSelection, channels, suggestedTim
     window.addEventListener('online', sync)
     window.addEventListener('offline', sync)
     return () => { window.removeEventListener('online', sync); window.removeEventListener('offline', sync) }
-  }, [])
-
-  useEffect(() => {
-    if (!theme.isDemo) return
-    const access = localStorage.getItem(recordKey)
-    if (!access) return
-    const controller = new AbortController()
-    void request<{ service: string; startsAt: string; endsAt: string }>('record', {access}, controller.signal).then(record => {
-      const minutes = DateTime.fromISO(record.endsAt).diff(DateTime.fromISO(record.startsAt), 'minutes').minutes
-      setSaved({ access, service: record.service, start: record.startsAt, minutes })
-    }).catch(() => undefined)
-    return () => controller.abort()
   }, [])
 
   useEffect(() => {
@@ -130,7 +146,8 @@ export default function Booking({ selection, onSelection, channels, suggestedTim
     try {
       const visit = await request<VisitResult>('booking', {serviceId: service.id, startsAt: slot, classId: selection.classId, ...data})
       setSuccess({ start: visit.startsAt, service: service.name, minutes: service.durationMin, access: visit.access })
-      if (theme.isDemo) localStorage.setItem(recordKey, visit.access)
+      onBooked({access:visit.access,startsAt:visit.startsAt, status:visit.status, service:service.name,
+        carClass:classes.find(item => item.id === selection.classId)?.name,priceRub:amount ?? undefined})
       form.reset()
       goal('booking_success')
     } catch (reason) {
@@ -152,7 +169,7 @@ export default function Booking({ selection, onSelection, channels, suggestedTim
         <p>{success.service} · {dateLabel(success.start, studio.timezone)}</p>
         <p>{theme.isDemo ? theme.copy.successDemo : theme.copy.nextSteps}</p>
         <Button onClick={() => downloadCalendar(success)}><CalendarDays size={18} />Добавить в календарь</Button>
-        <Button variant="ghost" onClick={() => {setSaved(success);setSuccess(undefined);setSlot('');setRetry(value => value + 1);go(0)}}>Новая запись</Button>
+        <Button variant="ghost" onClick={() => {setSuccess(undefined);setSlot('');setRetry(value => value + 1);go(0)}}>Новая запись</Button>
       </div> : <>
         <ol className="p-progress" aria-label="Шаги записи">{steps.map((label, index) => <li key={label} aria-current={index === step ? 'step' : undefined}>
           <span>{index < step ? <Check size={14} aria-hidden="true"/> : index + 1}</span> {label}</li>)}</ol>
@@ -164,9 +181,7 @@ export default function Booking({ selection, onSelection, channels, suggestedTim
             {services.map(item => <Button variant="secondary" key={item.id} aria-pressed={item.id === selection.serviceId}
               onClick={() => { onSelection({...selection,serviceId:item.id}); setSlot('') }}>{item.name}<small>от {money(item.priceRub)}</small></Button>)}
           </BookingRail>
-          <Select label="Класс автомобиля" value={selection.classId} onChange={event => onSelection({...selection,classId:event.target.value})}>
-            {classes.map(item => <option value={item.id} key={item.id}>{item.name}</option>)}
-          </Select>
+          <ClassPicker value={selection.classId} onChange={classId => onSelection({...selection,classId})}/>
         </>}
         {step === 1 && <div className="p-appointment">
           <BookingCalendar date={date} today={today} lastDay={now.plus({days:30}).toISODate()!} onChange={value => {
@@ -206,15 +221,13 @@ export default function Booking({ selection, onSelection, channels, suggestedTim
           <div className="p-button-group">
             {step > 0 && <Button variant="ghost" disabled={form.formState.isSubmitting} onClick={() => go(step - 1)}><ChevronLeft size={18}/>Назад</Button>}
             {step < 2
-              ? <Button disabled={step === 0 ? !service : !slot || !result?.data?.some(item => item.startsAt === slot)} onClick={() => go(step + 1)}>Продолжить</Button>
-              : <Button type="submit" form="p-appointment-form" disabled={!online || form.formState.isSubmitting}>
+              ? <MetalAction disabled={step === 0 ? !service : !slot || !result?.data?.some(item => item.startsAt === slot)} onClick={() => go(step + 1)}>Продолжить</MetalAction>
+              : <MetalAction type="submit" form="p-appointment-form" disabled={!online || form.formState.isSubmitting}>
                 {form.formState.isSubmitting ? 'Отправляем…' : error ? 'Повторить отправку' : 'Подтвердить запись'}
-              </Button>}
+              </MetalAction>}
           </div>
         </div>
-        {saved && <p className="p-last-visit">Последняя тестовая запись · {saved.service} · {dateLabel(saved.start, studio.timezone)}</p>}
       </>}
     </Card>
-    {channels}
   </section>
 }
