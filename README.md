@@ -71,3 +71,7 @@ npm run test:e2e
 Цели Яндекс.Метрики `phone_click`, `booking_start` и `booking_success` регистрируются после настройки счётчика и разрешения аналитики пользователем. На аналитические события передаются только имена целей.
 
 Для сравнения доступна [предыдущая компоновка](https://soju69.github.io/-TO/preview/?classic). [Аудит исходного демо](docs/demo-audit.md).
+
+Консультация в демо использует локальный каталог и тестовые слоты. В рабочей версии тот же интерфейс вызывает POST `assistant` через `bookingEndpoint` с `{question,serviceId}` и ожидает `{text,choices?:[{serviceId,startsAt,label}]}`. Опциональная LLM настраивается на сервере через `LLM_BASE_URL`, `LLM_API_KEY` и `LLM_MODEL`.
+
+Hero использует Liquid Metal из VengeanceUI (MIT) и Aurora из React Bits. У Aurora есть отдельное ограничение на продажу и распространение компонента в составе шаблонов. Условия приложены в [docs/react-bits-license.md](docs/react-bits-license.md) и [docs/vengeance-ui-license.txt](docs/vengeance-ui-license.txt).

@@ -3,6 +3,7 @@ import type { StudioRequest } from '@/components/public-interactions'
 import { calculateSlots } from '@/lib/schedule'
 import { dateLabel, price, ru } from '@/lib/ru'
 import { studio } from './studio'
+import { theme } from '../theme.config'
 
 type Visit = { access: string; serviceId: string; startsAt: string; endsAt: string; expiresAt?: number }
 type Input = { serviceId?: string; startsAt?: string; date?: string; hold?: string; access?: string; question?: string }
@@ -32,7 +33,9 @@ function timeSlots(serviceId: string, date: string, activeHold?: string) {
   if (!service || date < now.toISODate()! || date > now.plus({ days: 30 }).toISODate()!) return []
   const busy = visits().filter((visit) => visit.access !== activeHold)
     .map((visit) => ({ startsAt: new Date(visit.startsAt), endsAt: new Date(visit.endsAt) }))
-  const { opens, closes } = studio.hours[0]
+  const hours = studio.hours.find(item => item.weekday === DateTime.fromISO(date, {zone:studio.timezone}).weekday)
+  if (!hours) return []
+  const { opens, closes } = hours
   return calculateSlots({ date, timezone: studio.timezone, duration: service.durationMin, busy, now: now.toJSDate(), opens, closes })
 }
 
@@ -56,23 +59,32 @@ function reserve(input: Input, hold: boolean) {
 }
 
 function answer(input: Input) {
-  const question = input.question?.toLocaleLowerCase('ru') ?? ''
-  const named = studio.services.find((item) => question.includes(item.name.toLocaleLowerCase('ru')))
-  if (/врем|окн|ближай|запис|слот|сегодня|завтра/.test(question)) {
-    const service = named ?? studio.services.find((item) => item.id === input.serviceId) ?? studio.services[0]
+  const question = input.question?.toLocaleLowerCase('ru').replace(/ё/g, 'е') ?? ''
+  const aliases: Record<string, RegExp> = {
+    body: /керамик|покрыти/, ppf: /ppf|пленк|скол(?!ь)/, polish: /полир|царапин/,
+    interior: /химчист|салон|сиден/, tint: /тониров|стекл/,
+  }
+  const matches = studio.services.filter(item => question.includes(item.name.toLocaleLowerCase('ru')) || aliases[item.id]?.test(question))
+  const selected = studio.services.find(item => item.id === input.serviceId)
+  const service = matches[0] ?? selected
+  if (/свобод|окн|ближай|запис|слот|сегодня|завтра/.test(question)) {
+    if (!service) return { text: 'Какую услугу подобрать?', serviceIds: studio.services.map(item => item.id) }
     const from = question.includes('завтра') ? 1 : 0
     const length = from || question.includes('сегодня') ? 1 : 7
     const now = localNow()
     const choices = Array.from({ length }, (_, day) => timeSlots(service.id, now.plus({ days: from + day }).toISODate()!))
       .flat().slice(0, 4).map(({ startsAt }) => ({ serviceId: service.id, startsAt, label: dateLabel(startsAt, studio.timezone) }))
-    return { text: choices.length ? service.name + ' · ' + ru.chooseTime : ru.noNextTimes, choices }
+    return { text: choices.length ? 'Свободное время для услуги «' + service.name + '». Выберите удобный слот.' : ru.noNextTimes, choices, serviceId: service.id }
   }
-  if (/график|часы|открыт|рабоч/.test(question)) return { text: studio.contacts.hours }
-  if (/адрес|где|контакт/.test(question)) return { text: studio.address }
-  if (named || /цен|услуг|стоим|сколько/.test(question)) {
-    return { text: (named ? [named] : studio.services).map((service) => service.name + ' · ' + price(service.priceRub) + '\n' + service.description).join('\n\n') }
+  if (/график|часы работы|открыт|рабоч/.test(question)) return { text: studio.contacts.hours }
+  if (/адрес|контакт|позвон|где студия/.test(question)) return { text: [studio.address,studio.contacts.phone].filter(Boolean).join(' · ') }
+  if (/перенес|перенос/.test(question)) return { text: theme.content.faq.find(item => /перенести/.test(item.question))?.answer ?? ru.assistantHint }
+  if (matches.length || /цен|услуг|стоим|сколько|врем|срок/.test(question)) {
+    const catalog = matches.length ? matches : selected ? [selected] : studio.services
+    return { text: catalog.map(item => item.name + ' — от ' + price(item.priceRub) + ', ' + item.durationLabel + '. ' + item.description).join('\n\n'),
+      serviceId: catalog.length === 1 ? catalog[0].id : undefined }
   }
-  return { text: ru.assistantHint }
+  return { text: 'Подскажу цены, сроки и свободное время. Напишите название услуги или выберите вопрос ниже.' }
 }
 
 export const localRequest: StudioRequest = async <T>(_slug: string, operation: string, body: unknown, signal?: AbortSignal) => {

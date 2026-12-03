@@ -7,10 +7,11 @@ import { CalendarDays, Check, ChevronLeft } from 'lucide-react'
 import { BookingCalendar, BookingRail } from '@/components/booking-options'
 import { dateLabel } from '@/lib/ru'
 import { theme } from '../../theme.config'
-import { localRequest, localNow } from '../local-booking'
+import { localNow } from '../local-booking'
 import { studio } from '../studio'
 import { Badge, Button, Card, SectionHead, Select, Toast, classes, getEstimate, money, services, type Selection } from './ui'
 import { goal } from './analytics'
+import { request } from './request'
 
 const schema = z.object({
   name: z.string().trim().min(2, 'Введите имя, минимум 2 символа.').max(100, 'Сократите имя до 100 символов.'),
@@ -32,20 +33,6 @@ function phoneMask(value: string) {
   return '+7' + (area ? ' ' + area : '') + (block ? ' ' + block : '') + (first ? '-' + first : '') + (last ? '-' + last : '')
 }
 
-async function request<T>(operation: string, data: object, signal?: AbortSignal): Promise<T> {
-  if (theme.isDemo) return localRequest<T>(studio.slug, operation, data, signal)
-  if (!theme.bookingEndpoint) throw new Error('offline')
-  let response: Response
-  try {
-    response = await fetch(theme.bookingEndpoint.replace(/\/$/, '') + '/' + operation, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data), signal,
-    })
-  } catch { throw new Error('offline') }
-  const result = await response.json().catch(() => null)
-  if (!response.ok) throw new Error(response.status === 409 ? 'slotTaken' : result?.error ?? 'offline')
-  return result as T
-}
-
 function downloadCalendar(item: Success) {
   const format = (date: DateTime) => date.toUTC().toFormat("yyyyMMdd'T'HHmmss'Z'")
   const start = DateTime.fromISO(item.start)
@@ -63,14 +50,14 @@ function downloadCalendar(item: Success) {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-export default function Booking({ selection, onSelection, channels }: {
-  selection: Selection; onSelection: (next: Selection) => void; channels: React.ReactNode
+export default function Booking({ selection, onSelection, channels, suggestedTime }: {
+  selection: Selection; onSelection: (next: Selection) => void; channels: React.ReactNode; suggestedTime?: string
 }) {
   const now = localNow()
   const today = now.toISODate()!
-  const [date, setDate] = useState(today)
-  const [step, setStep] = useState(0)
-  const [slot, setSlot] = useState('')
+  const [date, setDate] = useState(() => suggestedTime ? DateTime.fromISO(suggestedTime, {zone:studio.timezone}).toISODate() ?? today : today)
+  const [step, setStep] = useState(suggestedTime ? 1 : 0)
+  const [slot, setSlot] = useState(suggestedTime ?? '')
   const [response, setResponse] = useState<SlotState>()
   const [retry, setRetry] = useState(0)
   const [error, setError] = useState('')
@@ -186,6 +173,7 @@ export default function Booking({ selection, onSelection, channels }: {
             if (value !== date) { setDate(value); setSlot(''); setError('') }
           }} />
           <div className="p-time">
+            {slot && result?.data && !result.data.some(item => item.startsAt === slot) && <Toast>Это время уже занято. Выберите другой слот.</Toast>}
             {!online ? <p>Подключитесь к интернету, чтобы увидеть время.</p> : !result ? <Toast>Загружаем свободное время…</Toast> : result.error
               ? <div><p role="alert">{result.error}</p><Button variant="secondary" onClick={() => setRetry(value => value + 1)}>Повторить загрузку</Button></div>
               : result.data?.length ? <BookingRail label="Свободное время" className="p-time-slots">

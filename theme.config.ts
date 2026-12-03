@@ -30,7 +30,7 @@ export const theme = {
   isDemo: true,
   bookingEndpoint: '', // Production appointment service supporting the StudioRequest contract.
   metrikaId: 0,
-  sections: { comparison: true, calculator: true, process: true, portfolio: true, reviews: true, guarantees: true, faq: true, booking: true, map: true },
+  sections: { comparison: true, calculator: true, process: true, portfolio: true, reviews: true, guarantees: true, faq: true, consultation: true, booking: true, map: true },
   content: {
     studio, services, classes,
     ...sections,
