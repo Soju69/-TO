@@ -15,8 +15,8 @@ export default defineConfig({
     transformIndexHtml: {
       order:'post',
       handler(_html, context) {
-        const image = Object.keys(context.bundle ?? {}).find(file => /contour-coupe-(?!small-).*\.webp$/.test(file))
-        const imageSmall = Object.keys(context.bundle ?? {}).find(file => /contour-coupe-small-.*\.webp$/.test(file))
+        const image = Object.keys(context.bundle ?? {}).find(file => /contour-reflection-(?!small-).*\.webp$/.test(file))
+        const imageSmall = Object.keys(context.bundle ?? {}).find(file => /contour-reflection-small-.*\.webp$/.test(file))
         return [
           {tag:'meta',attrs:{charset:'UTF-8'},injectTo:'head-prepend'},
           {tag:'title',children:metadata.title,injectTo:'head-prepend'},
@@ -30,7 +30,7 @@ export default defineConfig({
           {tag:'link',attrs:{rel:'canonical',href:metadata.canonical}},
           ...(image ? [{tag:'meta',attrs:{property:'og:image',content:new URL(image, metadata.canonical).href}},
             {tag:'link',attrs:{rel:'preload',as:'image',href:'./' + image,
-              ...(imageSmall ? {imagesrcset:'./' + imageSmall + ' 740w, ./' + image + ' 1440w',imagesizes:'(max-width: 760px) 100vw, 1180px'} : {}),
+              ...(imageSmall ? {imagesrcset:'./' + imageSmall + ' 740w, ./' + image + ' 1330w',imagesizes:'(max-width: 760px) 100vw, 950px'} : {}),
               fetchpriority:'high'},injectTo:'head-prepend' as const}] : []),
           {tag:'script',attrs:{type:'application/ld+json'},children:JSON.stringify(metadata.structured).replace(/</g,'\\u003c')},
         ]

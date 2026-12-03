@@ -72,7 +72,7 @@ function answer(input: Input) {
   const matches = studio.services.filter(item => question.includes(item.name.toLocaleLowerCase('ru')) || aliases[item.id]?.test(question))
   const selected = studio.services.find(item => item.id === input.serviceId)
   const service = matches[0] ?? selected
-  if (/свобод|окн|ближай|запис|слот|сегодня|завтра/.test(question)) {
+  if (/свобод|окн|ближай|запи[сш]|брон|слот|сегодня|завтра/.test(question)) {
     if (!service) return { text: 'Какую услугу подобрать?', serviceIds: studio.services.map(item => item.id) }
     const from = question.includes('завтра') ? 1 : 0
     const length = from || question.includes('сегодня') ? 1 : 7

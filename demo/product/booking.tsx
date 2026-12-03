@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Controller, useForm } from 'react-hook-form'
 import { DateTime } from 'luxon'
 import { z } from 'zod'
-import { CalendarDays, Check, ChevronDown, ChevronLeft } from 'lucide-react'
+import { CalendarDays, Check, ChevronLeft } from 'lucide-react'
 import { BookingCalendar, BookingRail } from '@/components/booking-options'
 import { dateLabel } from '@/lib/ru'
 import { theme } from '../../theme.config'
@@ -25,6 +25,7 @@ type SlotState = { key: string; data?: Slot[]; error?: string }
 type VisitResult = { access: string; startsAt: string; status: string }
 type Success = { start: string; service: string; minutes: number; access: string }
 const steps = ['Услуга', 'Дата и время', 'Контакты']
+const servicePages = Array.from({length:Math.ceil(services.length / 9)},(_,index) => services.slice(index * 9,index * 9 + 9))
 
 function phoneMask(value: string) {
   let digits = value.replace(/\D/g, '')
@@ -51,41 +52,29 @@ function downloadCalendar(item: Success) {
 }
 
 function ClassPicker({ value, onChange }: {value: string; onChange: (choice: string) => void}) {
-  const dropdown = useRef<HTMLDetailsElement>(null)
-  const summary = useRef<HTMLElement>(null)
-  return <div className="p-field">
-    <span id="car-class-label">Класс автомобиля</span>
-    <details className="p-class-picker" ref={dropdown}
-      onBlur={event => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) event.currentTarget.open = false
-      }}
-      onKeyDown={event => {
-        if (event.key === 'Escape' && event.currentTarget.open) {
-          event.currentTarget.open = false
-          summary.current?.focus()
-        }
-      }}>
-      <summary ref={summary} aria-labelledby="car-class-label car-class-value">
-        <span id="car-class-value">{classes.find(item => item.id === value)?.name ?? 'Выбрать класс'}</span><ChevronDown size={18} aria-hidden="true"/>
-      </summary>
-      <div className="p-class-options" role="group" aria-labelledby="car-class-label">
-        {classes.map(item => <button type="button" key={item.id} aria-pressed={item.id === value} onClick={() => {
-          onChange(item.id)
-          if (dropdown.current) dropdown.current.open = false
-          summary.current?.focus()
-        }}>{item.name}{item.id === value && <Check size={17} aria-hidden="true"/>}</button>)}
-      </div>
-    </details>
-  </div>
+  const group = useId()
+  return <fieldset className="p-body-types">
+    <legend>Класс автомобиля</legend>
+    <div>
+      {classes.map(item => <label key={item.id}>
+        <input type="radio" name={group} value={item.id} checked={value === item.id} onChange={() => onChange(item.id)}/>
+        <span>{item.name}</span>
+      </label>)}
+    </div>
+  </fieldset>
 }
 
-export default function Booking({ selection, onSelection, suggestedTime, onBooked }: {
-  selection: Selection; onSelection: (next: Selection) => void; suggestedTime?: string; onBooked: (visit: VisitSummary) => void
+export default function Booking({ selection, onSelection, suggestedTime, onBooked, inChat = false }: {
+  selection: Selection; onSelection: (next: Selection) => void; suggestedTime?: string; inChat?: boolean; onBooked: (visit: VisitSummary) => void
 }) {
+  const uid = useId()
+  const formId = uid + '-appointment'
+  const titleId = uid + '-booking'
+  const errors = {name:uid + '-name',phone:uid + '-phone',consent:uid + '-consent'}
   const now = localNow()
   const today = now.toISODate()!
   const [date, setDate] = useState(() => suggestedTime ? DateTime.fromISO(suggestedTime, {zone:studio.timezone}).toISODate() ?? today : today)
-  const [step, setStep] = useState(suggestedTime ? 1 : 0)
+  const [step, setStep] = useState(suggestedTime && !inChat ? 1 : 0)
   const [slot, setSlot] = useState(suggestedTime ?? '')
   const [response, setResponse] = useState<SlotState>()
   const [retry, setRetry] = useState(0)
@@ -160,8 +149,9 @@ export default function Booking({ selection, onSelection, suggestedTime, onBooke
     }
   }
 
-  return <section className="p-section" aria-labelledby="booking-title">
-    <SectionHead id="booking-title" title={theme.copy.booking} description="Выберите услугу, время и оставьте контакты." />
+  return <section className={inChat ? 'p-booking-in-chat' : 'p-section'} aria-labelledby={titleId}>
+    {inChat ? <h3 id={titleId}>Запись в чате</h3>
+      : <SectionHead id={titleId} title={theme.copy.booking} description="Выберите услугу, время и оставьте контакты." />}
     <Card className="p-booking">
       {success ? <div className="p-success">
         <Check size={32} aria-hidden="true" />
@@ -178,8 +168,12 @@ export default function Booking({ selection, onSelection, suggestedTime, onBooke
         {!online && <Toast>Нет подключения. Введённые данные сохранены в форме.</Toast>}
         {step === 0 && <>
           <BookingRail className="p-booking-services" label="Услуга">
-            {services.map(item => <Button variant="secondary" key={item.id} aria-pressed={item.id === selection.serviceId}
-              onClick={() => { onSelection({...selection,serviceId:item.id}); setSlot('') }}>{item.name}<small>от {money(item.priceRub)}</small></Button>)}
+            {servicePages.map((page,index) => <div className="p-booking-grid" key={index}>
+              {page.map(item => <Button variant="secondary" key={item.id} aria-pressed={item.id === selection.serviceId}
+                onClick={() => { if (selection.serviceId !== item.id) {onSelection({...selection,serviceId:item.id});setSlot('')} }}>
+                {item.name}<small>от {money(item.priceRub)}</small>
+              </Button>)}
+            </div>)}
           </BookingRail>
           <ClassPicker value={selection.classId} onChange={classId => onSelection({...selection,classId})}/>
         </>}
@@ -197,23 +191,23 @@ export default function Booking({ selection, onSelection, suggestedTime, onBooke
               </BookingRail> : <Toast>На эту дату нет свободного времени. Выберите другой день.</Toast>}
           </div>
         </div>}
-        {step === 2 && <form id="p-appointment-form" className="p-contact-form" noValidate onSubmit={submit}>
+        {step === 2 && <form id={formId} className="p-contact-form" noValidate onSubmit={submit}>
           <div className="p-contact-fields">
             <label className="p-field"><span>Имя</span><input autoComplete="name" placeholder="Как к вам обращаться" maxLength={100}
-              aria-invalid={Boolean(form.formState.errors.name)} aria-describedby={form.formState.errors.name ? 'p-name-error' : undefined} {...form.register('name')} />
-              {form.formState.errors.name && <span id="p-name-error" className="p-error">{form.formState.errors.name.message}</span>}
+              aria-invalid={Boolean(form.formState.errors.name)} aria-describedby={form.formState.errors.name ? errors.name : undefined} {...form.register('name')} />
+              {form.formState.errors.name && <span id={errors.name} className="p-error">{form.formState.errors.name.message}</span>}
             </label>
             <Controller control={form.control} name="phone" render={({field, fieldState}) => <label className="p-field"><span>Телефон</span>
               <input {...field} type="tel" inputMode="tel" autoComplete="tel" placeholder="+7 999 123-45-67" aria-invalid={Boolean(fieldState.error)}
-                aria-describedby={fieldState.error ? 'p-phone-error' : undefined} onChange={event => field.onChange(phoneMask(event.target.value))} />
-              {fieldState.error && <span id="p-phone-error" className="p-error">{fieldState.error.message}</span>}
+                aria-describedby={fieldState.error ? errors.phone : undefined} onChange={event => field.onChange(phoneMask(event.target.value))} />
+              {fieldState.error && <span id={errors.phone} className="p-error">{fieldState.error.message}</span>}
             </label>} />
           </div>
-          <label className="p-consent"><input type="checkbox" aria-describedby={form.formState.errors.consent ? 'p-consent-error' : undefined} {...form.register('consent')} />
+          <label className="p-consent"><input type="checkbox" aria-describedby={form.formState.errors.consent ? errors.consent : undefined} {...form.register('consent')} />
             <span>Согласен на обработку персональных данных для записи</span>
           </label>
           {theme.copy.privacyUrl && <a className="p-inline-link" href={theme.copy.privacyUrl}>{theme.copy.privacy}</a>}
-          {form.formState.errors.consent && <p id="p-consent-error" className="p-error">{form.formState.errors.consent.message}</p>}
+          {form.formState.errors.consent && <p id={errors.consent} className="p-error">{form.formState.errors.consent.message}</p>}
         </form>}
         {error && <p className="p-toast p-error" role="alert">{error}</p>}
         <div className="p-booking-end">
@@ -222,7 +216,7 @@ export default function Booking({ selection, onSelection, suggestedTime, onBooke
             {step > 0 && <Button variant="ghost" disabled={form.formState.isSubmitting} onClick={() => go(step - 1)}><ChevronLeft size={18}/>Назад</Button>}
             {step < 2
               ? <MetalAction disabled={step === 0 ? !service : !slot || !result?.data?.some(item => item.startsAt === slot)} onClick={() => go(step + 1)}>Продолжить</MetalAction>
-              : <MetalAction type="submit" form="p-appointment-form" disabled={!online || form.formState.isSubmitting}>
+              : <MetalAction type="submit" form={formId} disabled={!online || form.formState.isSubmitting}>
                 {form.formState.isSubmitting ? 'Отправляем…' : error ? 'Повторить отправку' : 'Подтвердить запись'}
               </MetalAction>}
           </div>

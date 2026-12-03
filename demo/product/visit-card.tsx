@@ -1,11 +1,15 @@
 import { useEffect, useState } from 'react'
-import { CalendarDays, CarFront, MapPin } from 'lucide-react'
+import { CalendarDays, MapPin } from 'lucide-react'
+import { CircleCheck, CircleX, Clock3, ClipboardCheck } from 'lucide'
+import { MorphIcon } from 'morphicons/react'
 import { theme } from '../../theme.config'
 import { Badge, money } from './ui'
 
 const tokenKey = 'studio-record:pages-demo'
 const historyKey = tokenKey + ':summary'
 const statuses: Record<string, string> = { PENDING:'В обработке',CONFIRMED:'Подтверждена',CANCELLED:'Отменена',DONE:'Завершена' }
+
+const statusIcons = {PENDING:Clock3,CONFIRMED:CircleCheck,CANCELLED:CircleX,DONE:ClipboardCheck}
 
 export type VisitSummary = {
   access: string; startsAt: string; service: string; status: string; timezone?: string; carClass?: string; priceRub?: number
@@ -67,14 +71,17 @@ export function useLatestVisit() {
 
 export function VisitCard({ visit }: {visit: VisitSummary}) {
   const date = new Intl.DateTimeFormat('ru-RU',{dateStyle:'long',timeStyle:'short',timeZone:visit.timezone ?? theme.content.studio.timezone})
-  return <article className="p-visit-card" aria-label="Ближайшая запись">
+  const confirmed = visit.status === 'CONFIRMED'
+  const icon = statusIcons[visit.status as keyof typeof statusIcons] ?? Clock3
+  return <article className="p-visit-card" data-status={visit.status} aria-label="Ближайшая запись">
     <div className="p-visit-content">
-      <span aria-live="polite"><Badge><span className="p-visit-indicator" data-status={visit.status}/>{statuses[visit.status] ?? 'Статус уточняется'}</Badge></span>
-      <h2>{visit.service}</h2>
-      <p><CalendarDays size={17} aria-hidden="true"/><time dateTime={visit.startsAt}>{date.format(new Date(visit.startsAt))}</time></p>
-      {visit.carClass && <p><CarFront size={17} aria-hidden="true"/>{visit.carClass}</p>}
+      <span aria-live="polite"><Badge><span className="p-visit-indicator" data-status={visit.status}><MorphIcon icon={icon} size={16} strokeWidth={1.8} reducedMotion="user"/></span>{statuses[visit.status] ?? 'Статус уточняется'}</Badge></span>
+      <h2>{confirmed ? 'Ждём вас' : visit.service}</h2>
+      <p className="p-visit-time"><CalendarDays size={17} aria-hidden="true"/><time dateTime={visit.startsAt}>{date.format(new Date(visit.startsAt))}</time></p>
       <p><MapPin size={17} aria-hidden="true"/>{theme.content.studio.contacts.address}</p>
-      {visit.priceRub !== undefined && <p>Ориентир от {money(visit.priceRub)}</p>}
+      {confirmed && <p className="p-visit-service">{visit.service}</p>}
+      {visit.priceRub !== undefined && <p>Стоимость от {money(visit.priceRub)}</p>}
+      {visit.carClass && !confirmed && <p>{visit.carClass}</p>}
     </div>
   </article>
 }

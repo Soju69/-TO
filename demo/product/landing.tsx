@@ -1,9 +1,9 @@
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
-import { ChevronLeft, ChevronRight, Clock3, MapPin, Phone } from 'lucide-react'
+import { lazy, Suspense, useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import { Clock3, MapPin, Phone } from 'lucide-react'
 import { CalendarDays, House, LayoutGrid, MessageCircle } from 'lucide'
 import { MorphIcon } from 'morphicons/react'
-import car from '../../public/detailing/contour-coupe.webp?url'
-import smallCar from '../../public/detailing/contour-coupe-small.webp?url'
+import car from '../../public/detailing/contour-reflection.webp?url'
+import smallCar from '../../public/detailing/contour-reflection-small.webp?url'
 import { theme } from '../../theme.config'
 import { analyticsEnabled, enableAnalytics, goal } from './analytics'
 import { assetPath, Photo } from './media'
@@ -48,23 +48,49 @@ function Deferred({ children, className = '', ready = false }: {children: ReactN
 }
 
 function Catalog({ onChoose }: {onChoose: (id: string) => void}) {
-  const rail = useRef<HTMLDivElement>(null)
+  const drag = useRef<{id:number; x:number; scroll:number; moved:boolean}>(null)
+  const suppressClick = useRef(false)
+
+  function startDrag(event: PointerEvent<HTMLDivElement>) {
+    if (event.pointerType !== 'mouse' || event.button !== 0) return
+    suppressClick.current = false
+    drag.current = {id:event.pointerId,x:event.clientX,scroll:event.currentTarget.scrollLeft,moved:false}
+  }
+
+  function moveDrag(event: PointerEvent<HTMLDivElement>) {
+    const current = drag.current
+    if (!current || current.id !== event.pointerId) return
+    const distance = event.clientX - current.x
+    if (!current.moved && Math.abs(distance) < 6) return
+    if (!current.moved) {
+      current.moved = true
+      event.currentTarget.setPointerCapture(event.pointerId)
+      event.currentTarget.dataset.dragging = 'true'
+    }
+    event.currentTarget.scrollLeft = current.scroll - distance
+    event.preventDefault()
+  }
+
+  function endDrag(event: PointerEvent<HTMLDivElement>) {
+    if (drag.current?.id !== event.pointerId) return
+    suppressClick.current = drag.current.moved
+    drag.current = null
+    delete event.currentTarget.dataset.dragging
+  }
+
   return <section className="p-section" id="services" aria-labelledby="services-title">
-    <div className="p-catalog-head">
-      <SectionHead title={copy.services} id="services-title"/>
-      <div className="p-catalog-arrows">
-        {([-1,1] as const).map(direction => {
-          const Icon = direction < 0 ? ChevronLeft : ChevronRight
-          return <Button key={direction} variant="secondary" aria-label={direction < 0 ? 'Предыдущие услуги' : 'Следующие услуги'}
-            onClick={() => {
-              const row = rail.current
-              const card = row?.firstElementChild
-              if (row && card) row.scrollBy({left:direction * (card.clientWidth + parseFloat(getComputedStyle(row).columnGap)),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'})
-            }}><Icon size={20} aria-hidden="true"/></Button>
-        })}
-      </div>
-    </div>
-    <div className="p-services" ref={rail} role="region" aria-label="Карусель услуг" tabIndex={0}>
+    <SectionHead title={copy.services} id="services-title"/>
+    <div className="p-services" role="region" aria-label="Карусель услуг" tabIndex={0}
+      onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag}
+      onLostPointerCapture={endDrag} onPointerLeave={event => {
+        if (drag.current && !drag.current.moved) endDrag(event)
+      }} onDragStart={event => event.preventDefault()}
+      onClickCapture={event => {
+        if (!suppressClick.current || event.detail === 0) return
+        suppressClick.current = false
+        event.preventDefault()
+        event.stopPropagation()
+      }}>
       {services.map(item => <article className="p-service p-card" key={item.id}>
         <div className="p-service-image"><Photo id={item.image} alt=""/><span aria-hidden="true"/></div>
         <div className="p-service-content">
@@ -194,8 +220,10 @@ export default function Landing() {
       <section className="p-hero p-wrap" aria-labelledby="hero-title">
         <div className="p-hero-inner">
           <div className="p-hero-studio" aria-hidden="true"/>
-          <img className="p-hero-image" src={assetPath(car)} srcSet={assetPath(smallCar) + ' 740w, ' + assetPath(car) + ' 1440w'} sizes="(max-width: 760px) 100vw, 1180px"
-            width={1440} height={480} fetchPriority="high" alt={studio.hero.imageAlt}/>
+          <div className="p-hero-photo">
+            <img className="p-hero-image" src={assetPath(car)} srcSet={assetPath(smallCar) + ' 740w, ' + assetPath(car) + ' 1330w'} sizes="(max-width: 760px) 100vw, 950px"
+              width={1330} height={1182} fetchPriority="high" alt={studio.hero.imageAlt}/>
+          </div>
           <div className="p-hero-aurora" aria-hidden="true">
             {showAurora && <Suspense fallback={null}><Aurora colorStops={auroraColors}
               amplitude={0.45} blend={0.65} height={0.23} speed={0.7} glow={0.6}
@@ -215,7 +243,7 @@ export default function Landing() {
         {sections.process && <Deferred className="p-defer-process"><Process/></Deferred>}
         {hasProof && <Deferred className="p-defer-proof"><Proof/></Deferred>}
         {sections.consultation && <div id="consultation"><Deferred className="p-defer-consultation" ready={jump === 'consultation'}>
-          <Consultation onBook={openBooking}/>
+          <Consultation onBooked={saveVisit}/>
         </Deferred></div>}
         {sections.booking && <div id="booking"><Deferred className="p-defer-booking" ready={jump === 'booking'}>
           <Booking key={bookingKey} selection={selection} onSelection={setSelection} suggestedTime={suggestedTime} onBooked={saveVisit}/>

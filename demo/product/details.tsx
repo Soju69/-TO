@@ -1,12 +1,12 @@
 import { useState, type CSSProperties } from 'react'
-import { BadgeCheck, ClipboardCheck, Eye, Layers3, MapPin, ScanLine, ShieldCheck, Star, ZoomIn } from 'lucide-react'
+import { BadgeCheck, MapPin, ShieldCheck, Star, ZoomIn } from 'lucide-react'
 import { StudioMap } from '@/components/studio-map'
 import { theme } from '../../theme.config'
 import { Accordion, Badge, Button, Card, Dialog, LinkButton, SectionHead, Select, classes, getEstimate, money, services, type Selection } from './ui'
 import { Photo } from './media'
+import { VisitIllustration } from './visit-illustration'
 
 const {content,copy,sections} = theme
-const processIcons = [ScanLine, ClipboardCheck, Layers3, Eye]
 
 export function Comparison() {
   const [percent, setPercent] = useState(50)
@@ -30,13 +30,10 @@ export function Comparison() {
 export function Process() {
   return <section className="p-section" data-enter aria-labelledby="process-title">
     <SectionHead id="process-title" title={copy.process} />
-    <ol className="p-process">{content.process.map((item,index) => {
-      const Icon = processIcons[index % processIcons.length]
-      return <li key={item.title}>
-        <Icon className="p-process-art" aria-hidden="true" strokeWidth={.85}/>
-        <div><h3>{item.title}</h3><p>{item.description}</p></div>
-      </li>
-    })}</ol>
+    <ol className="p-process">{content.process.map((item,index) => <li key={item.title}>
+      <VisitIllustration step={index}/>
+      <div><h3>{item.title}</h3><p>{item.description}</p></div>
+    </li>)}</ol>
   </section>
 }
 
