@@ -41,7 +41,7 @@ function downloadCalendar(item: Success) {
   const calendar = ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Detailing Studio//Booking//RU','CALSCALE:GREGORIAN','BEGIN:VEVENT',
     'UID:' + item.access + '@detailing-calendar','DTSTAMP:' + format(DateTime.utc()),
     'DTSTART:' + format(start),'DTEND:' + format(start.plus({ minutes: item.minutes })),
-    'SUMMARY:' + escape((theme.isDemo ? 'Демо · ' : '') + studio.name + ' · ' + item.service),
+    'SUMMARY:' + escape(studio.name + ' · ' + item.service),
     'LOCATION:' + escape(studio.address),'END:VEVENT','END:VCALENDAR',''].join('\r\n')
   const url = URL.createObjectURL(new Blob([calendar], {type:'text/calendar;charset=utf-8'}))
   const link = document.createElement('a')
@@ -155,7 +155,7 @@ export default function Booking({ selection, onSelection, suggestedTime, onBooke
     <Card className="p-booking">
       {success ? <div className="p-success">
         <Check size={32} aria-hidden="true" />
-        <h3 ref={successHeading} tabIndex={-1}>{theme.isDemo ? 'Тестовая запись сохранена' : 'Запись принята'}</h3>
+        <h3 ref={successHeading} tabIndex={-1}>Запись принята</h3>
         <p>{success.service} · {dateLabel(success.start, studio.timezone)}</p>
         <p>{theme.isDemo ? theme.copy.successDemo : theme.copy.nextSteps}</p>
         <Button onClick={() => downloadCalendar(success)}><CalendarDays size={18} />Добавить в календарь</Button>

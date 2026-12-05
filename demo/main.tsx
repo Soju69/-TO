@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 import { lazy, Suspense } from 'react'
 import { createRoot, hydrateRoot } from 'react-dom/client'
+import { applyLocalCatalog } from './owner-storage'
 import { configureStudio, type StudioConfig } from './live-config'
 import '../src/app/globals.css'
 import './product/fonts.css'
@@ -14,12 +15,13 @@ const live = document.getElementById('studio-data')
 
 async function mount() {
   if (live) configureStudio(JSON.parse(live.textContent ?? '') as StudioConfig)
+  const catalogChanged = !live && applyLocalCatalog()
   if (!live && (view.has('cabinet') || view.has('classic'))) {
     createRoot(root).render(<Suspense fallback={null}>{view.has('cabinet') ? <OwnerPreview /> : <ClassicPreview />}</Suspense>)
     return
   }
   const {default:Landing} = await import('./product/landing')
-  if (root.hasChildNodes() && !live) hydrateRoot(root,<Landing/>)
+  if (root.hasChildNodes() && !live && !catalogChanged) hydrateRoot(root,<Landing/>)
   else createRoot(root).render(<Landing/>)
 }
 void mount().catch(() => {root.textContent = 'Не удалось открыть студию. Обновите страницу.'})

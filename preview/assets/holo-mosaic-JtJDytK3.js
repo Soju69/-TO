@@ -1,4 +1,4 @@
-import{a as e,i as t,n}from"./index-BR_qfsG8.js";var r=e(t()),i=n(),a=6,o=2400,s=52,c=1.15,l=2.4,u=4,d={none:0,dither:1,ascii:2},f={full:[400,700,0],warm:[565,700,0],cool:[405,565,0],pearl:[420,690,.55]},p=`#version 300 es
+import{c as e,l as t,n}from"./index-CEK0TRUN.js";var r=t(e()),i=n(),a=6,o=2400,s=52,c=1.15,l=2.4,u=4,d={none:0,dither:1,ascii:2},f={full:[400,700,0],warm:[565,700,0],cool:[405,565,0],pearl:[420,690,.55]},p=`#version 300 es
 void main() {
   vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
   gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);

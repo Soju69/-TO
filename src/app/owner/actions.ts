@@ -9,7 +9,7 @@ import { db } from '@/lib/db'
 import { AppError } from '@/lib/http'
 import { day, hour, id, phone, zone } from '@/lib/validation'
 import { subscriptionState } from '@/lib/subscription'
-import { lockBusiness } from '@/lib/bookings'
+import { boxForBooking, lockBusiness } from '@/lib/bookings'
 import { beginPayment } from '@/lib/payments'
 import { emailEnabled, telegramName } from '@/lib/telegram'
 
@@ -35,9 +35,9 @@ export async function save(form: FormData) {
   const operation = text(form, 'operation')
   const tab = ({ payment: 'billing', service: 'services', archive: 'services', hours: 'schedule',
     exception: 'schedule', removeDay: 'schedule', status: 'bookings', decision: 'pending', anonymize: 'bookings',
-    upload: 'profile', removeMedia: 'profile', profile: 'profile', telegram: 'profile', disconnectTelegram: 'profile', email: 'profile' } as Record<string, string>)[operation] ?? 'overview'
+    boxes: 'profile', upload: 'profile', removeMedia: 'profile', profile: 'profile', telegram: 'profile', disconnectTelegram: 'profile', email: 'profile' } as Record<string, string>)[operation] ?? 'overview'
   const date = day.safeParse(text(form,'date'))
-  const target = '/owner?tab=' + tab + (tab === 'bookings' && date.success ? '&date=' + date.data : '')
+  const target = '/owner?tab=' + (operation === 'decision' && text(form,'fromOverview') === '1' ? 'overview' : tab) + (tab === 'bookings' && date.success ? '&date=' + date.data : '')
   let destination = target
   try {
     if (await limited(new Request('http://localhost', { headers: await headers() }), 'owner-action', 35, businessId)) throw new AppError('rate', 429)
@@ -52,10 +52,11 @@ export async function save(form: FormData) {
       destination = 'https://t.me/' + name + '?start=' + secret
     } else {
       if (subscriptionState(studio.subscription?.currentPeriodEnd) === 'expired') throw new AppError('unavailable', 403)
+      const photo = form.get('file')
       let media: { kind: string; bytes: Buffer } | undefined
-      if (operation === 'upload') {
-        const file = form.get('file')
-        const kind = parse(z.enum(['logo', 'hero', 'gallery']), text(form, 'kind'))
+      if (operation === 'upload' || operation === 'service' && photo instanceof File && photo.size > 0) {
+        const file = photo
+        const kind = operation === 'service' ? 'service' : parse(z.enum(['logo', 'hero', 'gallery']), text(form, 'kind'))
         if (!(file instanceof File) || !file.size || file.size > 5_242_880 ||
           !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) throw new AppError('invalid')
         try {
@@ -71,6 +72,14 @@ export async function save(form: FormData) {
         const audit = (action: string, objectId?: string) => tx.audit.create({ data: { businessId, action, objectId } })
         const object = text(form, 'id')
         switch (operation) {
+          case 'boxes': {
+            const boxCount = Number(parse(z.enum(['2','3']),text(form,'boxCount')))
+            if (await tx.booking.count({where:{businessId,boxNumber:{gt:boxCount},endsAt:{gt:new Date()},
+              OR:[{status:{in:['PENDING','CONFIRMED','DONE']}},{status:'HELD',holdExpiresAt:{gt:new Date()}}]}})) throw new AppError('unavailable')
+            await tx.business.update({where:{id:businessId},data:{boxCount}})
+            await audit('boxes.updated')
+            break
+          }
           case 'profile': {
             const coordinate = (min: number, max: number) => z.string().trim().regex(/^(?:-?\d+(?:\.\d+)?(?:e[+-]?\d+)?|)$/i).transform((value) => value === '' ? null : Number(value))
               .pipe(z.number().min(min).max(max).nullable())
@@ -100,15 +109,17 @@ export async function save(form: FormData) {
             const data = parse(z.object({
               name: z.string().trim().min(2).max(100), description: z.string().trim().max(700),
               priceRub: z.coerce.number().int().min(0).max(2_000_000), durationMin: z.coerce.number().int().min(5).max(720),
-            }), { name: text(form, 'name'), description: text(form, 'description'), priceRub: text(form, 'priceRub'), durationMin: text(form, 'durationMin') })
-            if (object) {
-              const serviceId = parse(id, object)
-              await tx.service.update({ where: { id_businessId: { id: serviceId, businessId } }, data: { ...data, active: form.has('active') } })
-              await audit('service.updated', serviceId)
-            } else {
-              const service = await tx.service.create({ data: { ...data, businessId } })
-              await audit('service.created', service.id)
+              dailyLimit:z.union([z.literal('').transform(() => null),z.coerce.number().int().min(1).max(2)]),
+            }), { name: text(form, 'name'), description: text(form, 'description'), priceRub: text(form, 'priceRub'), durationMin: text(form, 'durationMin'), dailyLimit:text(form,'dailyLimit') })
+            const service = object
+              ? await tx.service.update({where:{id_businessId:{id:parse(id,object),businessId}},data:{...data,active:form.has('active')}})
+              : await tx.service.create({data:{...data,businessId}})
+            if (media) {
+              const kind = 'service:' + service.id
+              await tx.media.deleteMany({where:{businessId,kind}})
+              await tx.media.create({data:{businessId,kind,bytes:new Uint8Array(media.bytes)}})
             }
+            await audit(object ? 'service.updated' : 'service.created', service.id)
             break
           }
           case 'archive': {
@@ -118,6 +129,7 @@ export async function save(form: FormData) {
               await tx.service.updateMany({ where, data: { active: false } })
             } else {
               await tx.service.deleteMany({ where })
+              await tx.media.deleteMany({where:{businessId,kind:'service:' + serviceId}})
             }
             await audit('service.removed', serviceId)
             break
@@ -153,7 +165,14 @@ export async function save(form: FormData) {
               if (!changed.count) throw new AppError('notFound',404)
             } else if (operation === 'status') {
               const status = parse(z.enum(['CONFIRMED', 'CANCELLED', 'DONE', 'PENDING']), text(form, 'status'))
-              await tx.booking.updateMany({ where, data: { status } })
+              const item = await tx.booking.findFirst({where,include:{service:true}})
+              if (!item) throw new AppError('notFound',404)
+              let boxNumber = item.boxNumber
+              if (item.status === 'CANCELLED' && status !== 'CANCELLED') {
+                const current = await tx.business.findUniqueOrThrow({where:{id:businessId}})
+                boxNumber = await boxForBooking(tx,current,item.service,item.startsAt,item.endsAt,{id:{not:item.id}})
+              }
+              await tx.booking.update({where:{id:item.id},data:{status,boxNumber}})
             } else await tx.booking.updateMany({ where, data: { clientName: null, clientPhone: null, consentAt: null } })
             await audit('booking.' + operation, bookingId)
             break

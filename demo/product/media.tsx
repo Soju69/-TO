@@ -11,7 +11,8 @@ export function imageUrl(id: string, small = false) {
   return assetPath(assets['../../public/detailing/' + id + (small ? '-small' : '') + '.webp'] ?? '')
 }
 
-export function Photo({ id, alt, className = '' }: {id: string; alt: string; className?: string}) {
+export function Photo({ id, alt, className = '', customUrl }: {id: string; alt: string; className?: string; customUrl?: string}) {
+  if (customUrl) return <img src={customUrl} alt={alt} loading="lazy" decoding="async" className={className}/>
   const full = imageUrl(id)
   const small = imageUrl(id, true)
   return <img className={className} src={full || assetPath(fallback)} srcSet={small && full ? `${small} 480w, ${full} 960w` : undefined}

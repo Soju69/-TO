@@ -16,9 +16,9 @@ type Studio = {
   services: { id: string; name: string; description: string; durationMin: number; priceRub: number }[];
 }
 
-export function StudioView({ studio, canBook, logo, hero, car, servicePhotos, ownerLink, gallery, privacyLink, demoNotice, children }: {
+export function StudioView({ studio, canBook, logo, hero, car, servicePhotos, serviceImages, ownerLink, gallery, privacyLink, demoNotice, children }: {
   studio: Studio; canBook: boolean; logo?: ReactNode; hero?: ReactNode; car?: ReactNode;
-  servicePhotos?: string; ownerLink?: ReactNode; gallery?: ReactNode; privacyLink: ReactNode;
+  servicePhotos?: string; serviceImages?: Record<string, string>; ownerLink?: ReactNode; gallery?: ReactNode; privacyLink: ReactNode;
   demoNotice?: string; children: ReactNode;
 }) {
   const hasCoordinates = studio.mapLatitude != null && studio.mapLongitude != null
@@ -42,10 +42,12 @@ export function StudioView({ studio, canBook, logo, hero, car, servicePhotos, ow
           {studio.services.length ? <div className="service-catalog">{studio.services.map((item, index) => {
             const Icon = serviceIcons[index % serviceIcons.length]
             const photoIndex = index % serviceIcons.length
+            const photo = serviceImages?.[item.id]
             return <Card className={'service-card' + (index === 0 ? ' service-lead' : '')} key={item.id}>
               <div className="service-visual" aria-hidden="true"
-                style={servicePhotos ? { backgroundImage: 'url(' + servicePhotos + ')', backgroundPosition: (photoIndex * 50) + '% center' } : undefined}>
-                {!servicePhotos && <Icon size={34} strokeWidth={1.2} />}
+                style={photo ? {backgroundImage:'url(' + photo + ')',backgroundSize:'cover',backgroundPosition:'center'}
+                  : servicePhotos ? { backgroundImage: 'url(' + servicePhotos + ')', backgroundPosition: (photoIndex * 50) + '% center' } : undefined}>
+                {!photo && !servicePhotos && <Icon size={34} strokeWidth={1.2} />}
               </div>
               <div className="service-content">
                 <h3>{item.name}</h3>

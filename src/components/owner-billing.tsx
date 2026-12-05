@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { BillingArt } from './billing-art'
 import { Card } from '@/components/ui/control'
 import { dateLabel, price, ru } from '@/lib/ru'
 import { renewalDetails } from '@/lib/subscription'
@@ -23,14 +24,18 @@ export function OwnerBilling({end,timezone,amount,period,graceDays,payments,chec
   return <div className="owner-stack">
     {payment === 'return' && <p className="notice" role="status">Статус подписки обновляется после подтверждения платежа. Результат появится в истории.</p>}
     {payment === 'failed' && <p className="notice" role="status">Страница оплаты закрыта без подтверждения. Проверьте историю платежей перед повторной попыткой.</p>}
-    <Card className="owner-card billing-hero">
-      <span className="billing-status" data-state={state}>{t.subscriptionState[state]}</span>
+    <Card className="owner-card billing-hero" data-state={state}>
+      <BillingArt expired={!active}/>
+      <div className="billing-glass">
+        <span className="billing-status" data-state={state}>{t.subscriptionState[state]}</span>
       <h2>{active ? 'До продления' : state === 'grace' ? 'Пора продлить подписку' : 'Подписка закончилась'}</h2>
       {active && <p className="billing-count"><strong>{remaining}</strong> {dayWord(remaining)}</p>}
       {end && <p className="muted">{active ? 'Подписка действует до' : 'Оплаченный период закончился'} <time dateTime={end.toISOString()}>{dateLabel(end,timezone)}</time></p>}
       {graceEnd && <p>Запись доступна до <time dateTime={graceEnd.toISOString()}>{dateLabel(graceEnd,timezone)}</time>.</p>}
+      {checkout && <a className="button button-outline" href="#renew-subscription">Продлить подписку</a>}
+      </div>
     </Card>
-    <Card className="owner-card billing-plan">
+    <Card className="owner-card billing-plan" id="renew-subscription">
       <div>
         <h2>Продление подписки</h2>
         <p className="muted">Страница студии, онлайн-запись и кабинет для управления визитами.</p>

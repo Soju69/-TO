@@ -92,7 +92,7 @@ function Catalog({ onChoose }: {onChoose: (id: string) => void}) {
         event.stopPropagation()
       }}>
       {services.map(item => <article className="p-service p-card" key={item.id}>
-        <div className="p-service-image"><Photo id={item.image} alt=""/><span aria-hidden="true"/></div>
+        <div className="p-service-image"><Photo id={item.image} alt="" customUrl={item.photoUrl}/><span aria-hidden="true"/></div>
         <div className="p-service-content">
           <h3>{item.name}</h3>
           <p>{item.description}</p>
@@ -132,7 +132,7 @@ function Footer() {
           <dd>{item.opens}–{item.closes}</dd></div>) : <><div><dt>Будни</dt><dd>{weekdays.opens}–{weekdays.closes}</dd></div>
           <div><dt>Выходные</dt><dd>{weekends.opens}–{weekends.closes}</dd></div></>}</dl>
         <div className="p-footer-links">
-          {theme.isDemo ? <a href="?cabinet">Демо кабинета</a> : <a href="/login">Кабинет</a>}
+          {theme.isDemo ? <a href="?cabinet">Кабинет</a> : <a href="/login">Кабинет</a>}
           {theme.copy.privacyUrl && <a href={theme.copy.privacyUrl}>{theme.copy.privacy}</a>}
           {theme.metrikaId > 0 && !consent && <Button variant="ghost" onClick={() => {enableAnalytics();setConsent(analyticsEnabled())}}>Разрешить аналитику</Button>}
         </div>

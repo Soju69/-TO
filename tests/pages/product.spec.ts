@@ -36,7 +36,7 @@ test('375px: catalog preselects the wizard, contacts survive Back, owner status 
   await expect(booking.getByRole('textbox',{name:'Имя'})).toHaveValue('Тестовый клиент')
   await booking.getByRole('checkbox').check()
   await booking.getByRole('button',{name:'Подтвердить запись'}).click()
-  await expect(booking.getByRole('heading',{name:'Тестовая запись сохранена'})).toBeVisible()
+  await expect(booking.getByRole('heading',{name:'Запись принята'})).toBeVisible()
   const download = page.waitForEvent('download')
   await booking.getByRole('button',{name:'Добавить в календарь'}).click()
   expect((await download).suggestedFilename()).toBe('detailing.ics')
@@ -75,10 +75,10 @@ test('an occupied slot returns to the available times without losing contact fie
   await booking.getByRole('textbox',{name:'Телефон'}).fill('9991234567')
   await booking.getByRole('checkbox').check()
   await page.evaluate(startsAt => {
-    localStorage.setItem('studio-pages-demo:visits', JSON.stringify([{
-      access:'occupied', serviceId:'tint', startsAt,
+    localStorage.setItem('studio-pages-demo:visits', JSON.stringify([1,2,3].map(boxNumber => ({
+      access:'occupied-' + boxNumber, serviceId:'tint', startsAt, boxNumber,
       endsAt:new Date(new Date(startsAt).getTime() + 2 * 60 * 60000).toISOString(),
-    }]))
+    }))))
   }, startsAt)
   await booking.getByRole('button',{name:'Подтвердить запись'}).click()
   await expect(booking.getByRole('alert')).toContainText('Это время уже занято')
@@ -153,14 +153,14 @@ test('glass navigation, hero CTA and chat carry a verified slot into booking', a
   await inline.getByRole('textbox',{name:'Телефон'}).fill('9991234567')
   await inline.getByRole('checkbox').check()
   await inline.getByRole('button',{name:'Подтвердить запись'}).click()
-  await expect(inline.getByRole('heading',{name:'Тестовая запись сохранена'})).toBeVisible()
+  await expect(inline.getByRole('heading',{name:'Запись принята'})).toBeVisible()
   await expect(page).toHaveURL(/#consultation$/)
   await expect(page.locator('.p-visit-banner')).toContainText('Керамика')
 })
 
 test('Pages owner link opens the dotted login, keeps the session and lets the owner sign out', async ({page}) => {
   await page.goto('/')
-  await page.getByRole('link', {name:'Демо кабинета'}).click()
+  await page.getByRole('link', {name:'Кабинет'}).click()
   await expect(page.getByRole('heading', {name:'Вход в кабинет'})).toBeVisible()
   await expect(page.locator('.auth-art pattern circle')).toHaveCount(1)
   await expect(page.getByRole('navigation', {name:'Кабинет владельца'})).toHaveCount(0)
@@ -179,4 +179,33 @@ test('Pages owner link opens the dotted login, keeps the session and lets the ow
   await page.getByRole('button', {name:'Выйти'}).click()
   await page.reload()
   await expect(page.getByRole('heading', {name:'Вход в кабинет'})).toBeVisible()
+})
+
+test('owner switches tabs and dates without reloading and can edit a service', async ({page}) => {
+  await page.goto('/?cabinet')
+  await page.getByLabel('Электронная почта или логин').fill('admin')
+  await page.getByLabel('Пароль',{exact:true}).fill('test')
+  await page.getByRole('button',{name:'Войти',exact:true}).click()
+  const nav = page.getByRole('navigation',{name:'Кабинет владельца'})
+  await expect(page.locator('.overview-widget')).toHaveCount(4)
+  const timeOrigin = await page.evaluate(() => performance.timeOrigin)
+  await nav.getByRole('link',{name:'По дням'}).click()
+  const previous = await page.locator('.day-toolbar time').getAttribute('datetime')
+  await page.getByRole('link',{name:'Следующий день'}).click()
+  await expect(page.locator('.day-toolbar time')).not.toHaveAttribute('datetime',previous!)
+  await page.goBack()
+  await expect(page.locator('.day-toolbar time')).toHaveAttribute('datetime',previous!)
+  await nav.getByRole('link',{name:'Каталог услуг'}).click()
+  await expect(nav.getByRole('link',{name:'График'})).toHaveCount(0)
+  expect(await page.evaluate(() => performance.timeOrigin)).toBe(timeOrigin)
+  const editor = page.locator('details').filter({has:page.locator('summary').filter({hasText:'Тонировка'})})
+  await editor.locator('summary').click()
+  await editor.getByLabel('Описание').fill('Обновлённое описание услуги')
+  await editor.getByLabel('Цена, ₽').fill('8000')
+  await editor.getByLabel('Фото услуги').setInputFiles('public/icon-192.png')
+  await editor.getByRole('button',{name:'Сохранить'}).click()
+  await expect(editor.getByRole('status')).toHaveText('Изменения сохранены.')
+  await expect(editor.getByRole('img')).toHaveAttribute('src',/^data:image\/webp/)
+  await page.getByRole('link',{name:'Страница студии'}).click()
+  await expect(page.getByText('Обновлённое описание услуги')).toBeVisible()
 })

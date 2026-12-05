@@ -20,6 +20,8 @@ const presets = {
 
 const preset: keyof typeof presets = 'graphite'
 
+export type CatalogService = Omit<(typeof services)[number], 'dailyLimit'> & {dailyLimit?: number | null; photoUrl?: string}
+
 export const theme = {
   preset,
   ...presets[preset],
@@ -36,7 +38,7 @@ export const theme = {
   metrikaId: 0,
   sections: { comparison: false, calculator: false, process: true, portfolio: false, reviews: false, guarantees: false, faq: false, consultation: true, booking: true, map: true },
   content: {
-    studio, services, classes,
+    studio, services: services as CatalogService[], classes,
     ...sections,
     reviews: sections.reviews as {name: string; text: string; rating: number; photo?: string; source?: string}[],
     ratings: sections.ratings as {name: string; value: string; count?: number; url: string}[],
@@ -56,9 +58,9 @@ export const theme = {
     faq: 'Частые вопросы',
     location: 'Как нас найти',
     booking: 'Запись в студию',
-    demo: 'Демо. Тестовая запись хранится в этом браузере, контакты не сохраняются.',
+    demo: 'Запись хранится в этом браузере. Введённые контакты не сохраняются.',
     nextSteps: 'Студия свяжется с вами для уточнения деталей. Время обратной связи смотрите в режиме работы.',
-    successDemo: 'В рабочей версии студия получит заявку и свяжется с вами для уточнения деталей.',
+    successDemo: 'Запись сохранена в этом браузере. Статус можно посмотреть в разделе «Моя запись».',
     privacy: 'Политика обработки данных',
     privacyUrl: '',
   },

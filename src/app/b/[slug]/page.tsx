@@ -46,6 +46,7 @@ export default async function StudioPage({ params }: { params: Promise<{ slug: s
     car={studio.demo && !heroUrl ? <Image className="hero-car" src="/demo-car.webp" width={1440} height={480}
       loading="eager" fetchPriority="high" alt={ru.location.heroCar} /> : undefined}
     servicePhotos={studio.demo ? '/demo-service-photos.webp' : undefined}
+    serviceImages={Object.fromEntries(studio.images.filter(item => item.kind.startsWith('service:')).map(item => [item.kind.slice(8),mediaUrl(item.id)]))}
     ownerLink={<Link href="/owner" prefetch={false} className="header-link">{ru.owner}</Link>}
     gallery={gallery.length ? <div className="service-grid gallery-grid">{gallery.map((image, index) => <div key={image.id} className="gallery-image">
       <Image src={mediaUrl(image.id)} alt={ru.gallery + ' · ' + (index + 1)} fill sizes="(max-width: 640px) 100vw, 400px" />

@@ -62,6 +62,7 @@ model Business {
   phone       String    @default("")
   email       String    @default("")
   timezone    String    @default("Europe/Moscow")
+  boxCount    Int       @default(2)
   demo        Boolean   @default(false)
   createdAt   DateTime  @default(now())
   services    Service[]
@@ -84,6 +85,7 @@ model Service {
   business    Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
   name        String
   description String   @default("")
+  dailyLimit  Int?
   durationMin Int
   priceRub    Int
   active      Boolean  @default(true)
@@ -120,6 +122,7 @@ model Booking {
   carClass      String?
   priceRub      Int?
   accessHash    String        @unique
+  boxNumber     Int           @default(1)
   startsAt      DateTime      @db.Timestamptz(3)
   endsAt        DateTime      @db.Timestamptz(3)
   status        BookingStatus @default(CONFIRMED)

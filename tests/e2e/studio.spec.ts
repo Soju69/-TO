@@ -52,23 +52,23 @@ test('a guest books a service, reopens the private link and deletes contact deta
   await other.close()
 })
 
-test('two simultaneous writes for overlapping services cannot both succeed', async ({ request, page, baseURL }) => {
+test('parallel writes respect the remaining studio capacity', async ({ request, page, baseURL }) => {
   await page.goto('/b/demo')
   const [serviceId, secondId] = (await page.locator('[data-service]').evaluateAll((elements) =>
     elements.map((element) => (element as HTMLElement).dataset.service))) as string[]
   const headers = { origin: baseURL! }
-  const slots = await request.post('/api/public/demo/slots', { headers, data: { serviceId, date: tomorrow() } })
+  const slots = await request.post('/api/public/demo/slots', { headers, data: { serviceId, date: DateTime.now().setZone('Europe/Moscow').plus({days:3}).toISODate()! } })
   expect(slots.ok()).toBe(true)
-  const second = await request.post('/api/public/demo/slots', { headers, data: { serviceId: secondId, date: tomorrow() } })
+  const second = await request.post('/api/public/demo/slots', { headers, data: { serviceId: secondId, date: DateTime.now().setZone('Europe/Moscow').plus({days:3}).toISODate()! } })
   expect(second.ok()).toBe(true)
   const result = await slots.json() as { slots: { startsAt: string }[] }
   const other = await second.json() as typeof result
   const startsAt = result.slots.find((slot) => other.slots.some((item) => slot.startsAt === item.startsAt))?.startsAt
   expect(startsAt).toBeTruthy()
-  const winner = await Promise.all([serviceId, secondId].map((id) => request.post('/api/public/demo/booking', {
+  const winner = await Promise.all([serviceId, secondId, serviceId].map((id) => request.post('/api/public/demo/booking', {
     headers, data: { serviceId: id, startsAt, name: 'Тестовый клиент', phone: phone(), consent: true },
   })))
-  expect(winner.map((response) => response.status()).sort()).toEqual([200, 409])
+  expect(winner.map((response) => response.status()).sort()).toEqual([200, 200, 409])
 })
 
 test('a provisioned owner can publish a service and cannot change another studio service', async ({ page, browser, baseURL }) => {
@@ -82,6 +82,7 @@ test('a provisioned owner can publish a service and cannot change another studio
   const customer = await browser.newPage()
   await customer.goto(baseURL + '/b/' + tenant)
   await expect(customer.getByRole('heading', { name: 'Пробная услуга' })).toBeVisible()
+  await page.locator('summary').filter({hasText:'Пробная услуга'}).click()
   await customer.goto(baseURL + '/b/demo')
   const foreign = await customer.locator('[data-service]').first().getAttribute('data-service')
   await page.locator('form').filter({ has: page.getByRole('button', { name: 'Удалить', exact: true }) }).evaluate((form, id) => {
@@ -220,4 +221,30 @@ test('assistant reserves an available slot and pre-fills the booking form', asyn
   await expect(page.getByText('Время удерживается 5 минут.')).toBeVisible()
   await expect(page.locator('.slots button[aria-pressed=true]')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Подтвердить запись' })).toBeEnabled()
+})
+
+test('two ceramic visits leave the third box open for other services', async ({request,baseURL}) => {
+  const {tenant} = provision()
+  const db = new PrismaClient({adapter:new PrismaPg({connectionString:process.env.DATABASE_URL})})
+  try {
+    const business = await db.business.update({where:{slug:tenant},data:{boxCount:3}})
+    const ceramic = await db.service.create({data:{businessId:business.id,name:'Керамика',durationMin:360,priceRub:18900,dailyLimit:2}})
+    const tint = await db.service.create({data:{businessId:business.id,name:'Тонировка',durationMin:60,priceRub:6500}})
+    const date = tomorrow()
+    const headers = {origin:baseURL!,'x-real-ip':'192.0.2.23'}
+    const endpoint = '/api/public/' + tenant
+    const response = await request.post(endpoint + '/slots',{headers,data:{serviceId:ceramic.id,date}})
+    const {slots} = await response.json() as {slots:{startsAt:string}[]}
+    expect(slots.length).toBeGreaterThan(0)
+    const startsAt = slots[0].startsAt
+    const book = (serviceId:string) => request.post(endpoint + '/booking',{headers,
+      data:{serviceId,startsAt,name:'Клиент студии',phone:phone(),consent:true}})
+    const result = await Promise.all([book(ceramic.id),book(ceramic.id),book(ceramic.id)])
+    expect(result.map(item => item.status()).sort()).toEqual([200,200,409])
+    const ceramicSlots = await request.post(endpoint + '/slots',{headers,data:{serviceId:ceramic.id,date}})
+    expect((await ceramicSlots.json()).slots).toEqual([])
+    expect((await book(tint.id)).status()).toBe(200)
+    expect(await db.booking.findMany({where:{businessId:business.id},orderBy:{boxNumber:'asc'},select:{boxNumber:true}}))
+      .toEqual([{boxNumber:1},{boxNumber:2},{boxNumber:3}])
+  } finally { await db.$disconnect() }
 })

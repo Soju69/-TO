@@ -1,10 +1,21 @@
 import { DateTime } from 'luxon'
 
+type BusyInterval = {startsAt: Date; endsAt: Date; boxNumber?: number}
+
+export function availableBox(startsAt: Date, endsAt: Date, busy: BusyInterval[], boxCount: number) {
+  const occupied = new Set(busy.filter(item => item.startsAt < endsAt && startsAt < item.endsAt).map(item => item.boxNumber ?? 1))
+  return Array.from({length:boxCount}, (_, index) => index + 1).find(box => !occupied.has(box))
+}
+
+export function dailyCapacity(limit: number | null | undefined, boxes: number) {
+  return limit == null ? Infinity : Math.min(limit, boxes - 1)
+}
+
 export function calculateSlots({
-  date, timezone, opens, closes, duration, busy, now,
+  date, timezone, opens, closes, duration, busy, now, boxCount = 1,
 }: {
   date: string; timezone: string; opens: string; closes: string; duration: number;
-  busy: { startsAt: Date; endsAt: Date }[]; now: Date;
+  busy: BusyInterval[]; now: Date; boxCount?: number;
 }) {
   const start = DateTime.fromISO(date + 'T' + opens, { zone: timezone })
   const end = DateTime.fromISO(date + 'T' + closes, { zone: timezone })
@@ -16,7 +27,7 @@ export function calculateSlots({
   for (let cursor = first; cursor.plus({ minutes: duration }) <= last; cursor = cursor.plus({ minutes: 30 })) {
     const startsAt = cursor.toJSDate()
     const endsAt = cursor.plus({ minutes: duration }).toJSDate()
-    if (startsAt <= now || busy.some((item) => item.startsAt < endsAt && startsAt < item.endsAt)) continue
+    if (startsAt <= now || !availableBox(startsAt, endsAt, busy, boxCount)) continue
     const label = cursor.toFormat('HH:mm')
     slots.push({ startsAt: startsAt.toISOString(), label: cursor.isInDST || cursor.getPossibleOffsets().length < 2
       ? label : label + ' (UTC' + cursor.toFormat('ZZ') + ')' })

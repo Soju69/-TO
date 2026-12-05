@@ -1,13 +1,14 @@
 import Link from 'next/link'
 import Image from 'next/image'
 import { redirect } from 'next/navigation'
-import { CalendarDays, CarFront, Check, ChevronLeft, ChevronRight, Clock3, CreditCard, ExternalLink, LayoutDashboard, LayoutGrid, LogOut, Settings2, X } from 'lucide-react'
+import { CalendarDays, CarFront, ChevronLeft, ChevronRight, Clock3, CreditCard, ExternalLink, LayoutDashboard, LayoutGrid, LogOut, Settings2 } from 'lucide-react'
 import { DateTime } from 'luxon'
 import type { Service } from '@prisma/client'
 import { Button, Card, Field, Input } from '@/components/ui/control'
 import { currentBusiness } from '@/lib/security'
 import { db } from '@/lib/db'
 import { dateLabel, message, price, ru } from '@/lib/ru'
+import { DecisionButtons, OwnerOverview, type OwnerVisit } from '@/components/owner-overview'
 import { OwnerBilling } from '@/components/owner-billing'
 import { subscriptionState } from '@/lib/subscription'
 import { billingAmount, billingEnabled, billingPeriodDays } from '@/lib/payments'
@@ -23,7 +24,6 @@ const tabs = [
   ['bookings', 'По дням', CalendarDays],
   ['pending', 'Ожидают подтверждения', Clock3],
   ['services', t.services, LayoutGrid],
-  ['schedule', t.schedule, Clock3],
   ['profile', t.profile, Settings2],
   ['billing', 'Биллинг', CreditCard],
 ] as const
@@ -36,7 +36,7 @@ function Action({ operation, id, children, className = 'form' }: { operation: st
   </form>
 }
 
-function ServiceForm({ item }: { item?: Service }) {
+function ServiceForm({ item, photo }: { item?: Service; photo?:string }) {
   return <Card className="owner-card">
     <Action operation="service" id={item?.id}>
       <Field label={t.serviceName}><Input name="name" defaultValue={item?.name} required minLength={2} maxLength={100} /></Field>
@@ -45,6 +45,11 @@ function ServiceForm({ item }: { item?: Service }) {
         <Field label={t.price}><Input name="priceRub" type="number" defaultValue={item?.priceRub} min={0} max={2_000_000} required /></Field>
         <Field label={t.duration}><Input name="durationMin" type="number" defaultValue={item?.durationMin ?? 60} min={5} max={720} required /></Field>
       </div>
+      {photo && <Image className="preview-image" src={'/api/media/' + photo} alt={item?.name ?? ''} width={176} height={118}/>}
+      <Field label="Фото услуги"><Input name="file" type="file" accept="image/jpeg,image/png,image/webp"/></Field>
+      <Field label="Лимит записей на услугу в день"><select className="control" name="dailyLimit" defaultValue={item?.dailyLimit ?? ''}>
+        <option value="">По свободным боксам</option><option value="1">Одна запись</option><option value="2">До двух записей, с резервом бокса</option>
+      </select></Field>
       {item && <label className="consent"><input name="active" type="checkbox" defaultChecked={item.active} /> {t.active}</label>}
       <Button type="submit">{item ? t.save : t.addService}</Button>
     </Action>
@@ -54,35 +59,33 @@ function ServiceForm({ item }: { item?: Service }) {
 
 type Studio = NonNullable<Awaited<ReturnType<typeof currentBusiness>>>
 
-async function Overview({ studio, period }: { studio: Studio; period: number }) {
-  const now = DateTime.now().setZone(studio.timezone)
-  const since = now.minus({ days: period - 1 }).startOf('day').toJSDate()
-  const end = now.plus({ days: 1 }).startOf('day').toJSDate()
-  const [statistics, upcoming] = await Promise.all([
-    db.booking.groupBy({
-      by: ['serviceId'], where: { businessId: studio.id, startsAt: { gte: since, lt: end }, status: { in: ['CONFIRMED', 'DONE', 'PENDING'] } },
-      _count: { _all: true }, orderBy: { _count: { serviceId: 'desc' } },
-    }),
-    db.booking.findMany({
-      where: { businessId: studio.id, startsAt: { gte: now.toJSDate() }, status: { in: ['CONFIRMED', 'PENDING'] } },
-      orderBy: { startsAt: 'asc' }, take: 8, include: { service: { select: { name: true } } },
-    }),
+async function Overview({studio}: {studio:Studio}) {
+  const today = DateTime.now().setZone(studio.timezone).startOf('day')
+  const rows = await db.booking.findMany({
+    where:{businessId:studio.id,status:{not:'HELD'},OR:[{startsAt:{gte:today.toJSDate()}},{status:'PENDING'}]},
+    include:{service:{select:{name:true}}},orderBy:{startsAt:'asc'},
+  })
+  const visits = rows.flatMap((item):OwnerVisit[] => item.status === 'HELD' ? [] : [{
+    id:item.id,service:item.service.name,status:item.status,startsAt:item.startsAt.toISOString(),name:item.clientName,
+    phone:item.clientPhone,priceRub:item.priceRub,carClass:item.carClass,boxNumber:item.boxNumber,
+  }])
+  const todayIds = rows.filter(item => item.startsAt >= today.toJSDate() && item.startsAt < today.plus({days:1}).toJSDate()).map(item => item.id)
+  return <OwnerOverview visits={visits} today={todayIds} timezone={studio.timezone} boxes={studio.boxCount} decide={save}/>
+}
+
+async function Catalog({studio}: {studio:Studio}) {
+  const [services,images] = await Promise.all([
+    db.service.findMany({where:{businessId:studio.id},orderBy:{createdAt:'asc'}}),
+    db.media.findMany({where:{businessId:studio.id,kind:{startsWith:'service:'}},select:{id:true,kind:true}}),
   ])
-  const services = await db.service.findMany({ where: { businessId: studio.id, id: { in: statistics.map((row) => row.serviceId) } } })
-  return <>
-    <div className="row"><Link href="/owner?tab=bookings" className="button button-outline">Записи на сегодня</Link><Link href="/owner?tab=pending" className="button button-outline">Ожидают подтверждения</Link></div>
-    <div className="row filters"><Link href="/owner?period=7" aria-current={period === 7 ? 'true' : undefined}>{t.week}</Link><Link href="/owner?period=30" aria-current={period === 30 ? 'true' : undefined}>{t.month}</Link></div>
-    <div className="stat-grid">
-      <Card className="owner-card"><p className="muted">{t.bookings}</p><strong className="stat-number">{statistics.reduce((total, row) => total + row._count._all, 0)}</strong></Card>
-      <Card className="owner-card"><p className="muted">{t.popular}</p>
-        {statistics.length ? <ul className="record-list">{statistics.slice(0, 5).map((row) =>
-          <li key={row.serviceId}><span>{services.find((service) => service.id === row.serviceId)?.name}</span><strong>{row._count._all}</strong></li>)}</ul> : <p>{t.noBookings}</p>}
-      </Card>
-    </div>
-    <h2>{t.upcoming}</h2><Card className="owner-card">
-      {upcoming.length ? <ul className="record-list">{upcoming.map((item) => <li key={item.id}><strong>{item.service.name}</strong><time>{dateLabel(item.startsAt, studio.timezone)}</time></li>)}</ul> : <p className="muted">{t.noBookings}</p>}
-    </Card>
-  </>
+  const imagesByKind = new Map(images.map(item => [item.kind,item.id]))
+  return <div className="owner-stack">
+    <details className="owner-catalog-item" open><summary>{t.addService}</summary><ServiceForm/></details>
+    {services.map(item => <details className="owner-catalog-item" key={item.id}>
+      <summary>{item.name}<span>{price(item.priceRub)}</span></summary>
+      <ServiceForm item={item} photo={imagesByKind.get('service:' + item.id)}/>
+    </details>)}
+  </div>
 }
 
 const bookingFields = {service:{select:{name:true,priceRub:true}}} as const
@@ -99,10 +102,10 @@ async function Bookings({studio, date}: {studio:Studio; date?:string}) {
   const pending = records.filter(item => item.status === 'PENDING').length
   return <>
     <div className="day-toolbar">
-      <Link href={href(selected.minus({days:1}))} className="button button-outline" aria-label="Предыдущий день"><ChevronLeft size={20}/></Link>
+      <Link scroll={false} href={href(selected.minus({days:1}))} className="button button-outline" aria-label="Предыдущий день"><ChevronLeft size={20}/></Link>
       <time dateTime={selected.toISODate()!}>{selected.setLocale('ru').toFormat('cccc, d MMMM')}</time>
-      <Link href={href(selected.plus({days:1}))} className="button button-outline" aria-label="Следующий день"><ChevronRight size={20}/></Link>
-      {!selected.hasSame(today,'day') && <Link href={href(today)} className="button button-quiet">Сегодня</Link>}
+      <Link scroll={false} href={href(selected.plus({days:1}))} className="button button-outline" aria-label="Следующий день"><ChevronRight size={20}/></Link>
+      {!selected.hasSame(today,'day') && <Link scroll={false} href={href(today)} className="button button-quiet">Сегодня</Link>}
     </div>
     <div className="stat-grid owner-day-stats">
       <Card className="owner-card"><p className="muted">Всего записей</p><strong className="stat-number">{records.length}</strong></Card>
@@ -135,38 +138,9 @@ async function PendingBookings({studio}: {studio:Studio}) {
       <p>{item.clientName ?? t.anonymous}{item.clientPhone && <> · <a href={'tel:' + item.clientPhone}>{item.clientPhone}</a></>}</p>
     </div>
     <Action operation="decision" id={item.id} className="row">
-      <Button className="owner-decision-yes" type="submit" name="status" value="CONFIRMED" aria-label="Подтвердить запись" title="Подтвердить"><Check size={23} aria-hidden="true"/></Button>
-      <Button className="owner-decision-no" type="submit" name="status" value="CANCELLED" aria-label="Отменить запись" title="Отменить"><X size={23} aria-hidden="true"/></Button>
+      <DecisionButtons/>
     </Action>
   </Card>)}</div> : <Card className="empty">Нет записей, которые нужно подтвердить.</Card>
-}
-
-async function Schedule({ studio }: { studio: Studio }) {
-  const [hours, exceptions] = await Promise.all([
-    db.workingHour.findMany({ where: { businessId: studio.id } }),
-    db.scheduleException.findMany({ where: { businessId: studio.id }, orderBy: { date: 'asc' } }),
-  ])
-  return <div className="owner-stack">
-    <Card className="owner-card"><Action operation="hours">
-      <div className="owner-stack">{ru.weekdays.map((label, index) => {
-        const key = index + 1
-        const work = hours.find((item) => item.weekday === key)
-        return <div className="hour-row" key={label}>
-          <label className="consent"><input type="checkbox" name={'open' + key} defaultChecked={Boolean(work)} /> {label}</label>
-          <Field label={t.open}><Input type="time" name={'start' + key} defaultValue={work?.opens ?? '09:00'} /></Field>
-          <Field label={t.close}><Input type="time" name={'end' + key} defaultValue={work?.closes ?? '18:00'} /></Field>
-        </div>
-      })}</div><Button type="submit">{t.save}</Button>
-    </Action></Card>
-    <Card className="owner-card"><h2>{t.daysOff}</h2>
-      <Action operation="exception" className="row filters">
-        <Field label={ru.date}><Input type="date" name="date" required /></Field><Button type="submit" variant="outline">{t.addDayOff}</Button>
-      </Action>
-      {exceptions.map((item) => <Action operation="removeDay" key={item.date} className="row exception">
-        <input type="hidden" name="date" value={item.date} /><time dateTime={item.date}>{item.date}</time><Button type="submit" variant="quiet">{t.remove}</Button>
-      </Action>)}
-    </Card>
-  </div>
 }
 
 async function Profile({ studio }: { studio: Studio }) {
@@ -176,6 +150,11 @@ async function Profile({ studio }: { studio: Studio }) {
     db.telegramConnection.findUnique({ where: { businessId: studio.id }, select: { chatId: true } }),
   ])
   return <div className="owner-stack">
+    <Card className="owner-card"><Action operation="boxes">
+      <Field label="Сколько боксов работает одновременно"><select className="control" name="boxCount" defaultValue={studio.boxCount}>
+        <option value="2">2 бокса</option><option value="3">3 бокса</option>
+      </select></Field><Button type="submit">{t.save}</Button>
+    </Action></Card>
     <Card className="owner-card"><Action operation="profile">
       <Field label={ru.studioName}><Input name="name" defaultValue={studio.name} required minLength={2} maxLength={90} /></Field>
       <Field label={t.serviceDesc}><textarea className="control" name="description" rows={3} defaultValue={studio.description} maxLength={500} /></Field>
@@ -252,7 +231,7 @@ export default async function Owner({ searchParams }: { searchParams: Promise<{ 
     </header>
     <div className="owner-layout">
       <nav className="owner-nav" aria-label={t.title}>
-        {(expired ? [tabs[tabs.length - 1]] : tabs).map(([key, title, Icon]) => <Link key={key} href={'/owner?tab=' + key} aria-current={tab[0] === key ? 'page' : undefined}>
+        {(expired ? [tabs[tabs.length - 1]] : tabs).map(([key, title, Icon]) => <Link key={key} scroll={false} href={'/owner?tab=' + key} aria-current={tab[0] === key ? 'page' : undefined}>
           <Icon size={20} aria-hidden="true" />{title}
         </Link>)}
       </nav>
@@ -261,13 +240,10 @@ export default async function Owner({ searchParams }: { searchParams: Promise<{ 
         {expired && <p className="notice">{t.expired}</p>}
         {params.error && <p className="error" role="alert">{message(params.error)}</p>}
         {params.saved && <p className="notice" role="status">{t.saved}</p>}
-        {tab[0] === 'overview' && <Overview studio={studio} period={params.period === '30' ? 30 : 7} />}
+        {tab[0] === 'overview' && <Overview studio={studio}/>}
         {tab[0] === 'bookings' && <Bookings studio={studio} date={params.date ?? params.from} />}
         {tab[0] === 'pending' && <PendingBookings studio={studio}/> }
-        {tab[0] === 'services' && <div className="owner-stack"><ServiceForm />{(await db.service.findMany({
-          where: { businessId: studio.id }, orderBy: { createdAt: 'asc' },
-        })).map((item) => <ServiceForm key={item.id} item={item} />)}</div>}
-        {tab[0] === 'schedule' && <Schedule studio={studio} />}
+        {tab[0] === 'services' && <Catalog studio={studio}/>}
         {tab[0] === 'profile' && <Profile studio={studio} />}
         {tab[0] === 'billing' && <Billing studio={studio} payment={params.payment}/>}
       </main>

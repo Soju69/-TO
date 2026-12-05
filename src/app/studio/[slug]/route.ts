@@ -11,18 +11,19 @@ export async function GET(request: Request,{params}: {params:Promise<{slug:strin
   const {slug} = await params
   const studio = slugSchema.safeParse(slug).success ? await db.business.findUnique({
     where:{slug},include:{subscription:true,hours:{orderBy:{weekday:'asc'}},
-      images:{where:{kind:'hero'},select:{id:true},take:1},
+      images:{where:{OR:[{kind:'hero'},{kind:{startsWith:'service:'}}]},select:{id:true,kind:true}},
       services:{where:{active:true},orderBy:{createdAt:'asc'},select:{id:true,name:true,description:true,durationMin:true,priceRub:true}},
     },
   }) : null
   if (!studio) return new Response('Студия не найдена',{status:404})
   const images = ['ceramic','ppf','after','interior','tint']
+  const media = new Map(studio.images.map(item => [item.kind,'/api/media/' + item.id]))
   const config: StudioConfig = {
     slug,name:studio.name,description:studio.description,address:studio.address,phone:studio.phone,
     telegram:studio.telegramUrl,timezone:studio.timezone,hours:studio.hours.map(({weekday,opens,closes}) => ({weekday,opens,closes})),
-    heroUrl:studio.images[0] ? '/api/media/' + studio.images[0].id : '',
+    heroUrl:media.get('hero') ?? '',
     canBook:studio.services.length > 0 && (studio.demo || subscriptionState(studio.subscription?.currentPeriodEnd) !== 'expired'),
-    services:studio.services.map((service,index) => ({...service,fit:'',durationLabel:service.durationMin + ' мин',image:images[index % images.length]})),
+    services:studio.services.map((service,index) => ({...service,fit:'',durationLabel:service.durationMin + ' мин',image:images[index % images.length],photoUrl:media.get('service:' + service.id)})),
   }
   const json = JSON.stringify(config).replaceAll('<','\\u003c')
   const title = studio.name.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
