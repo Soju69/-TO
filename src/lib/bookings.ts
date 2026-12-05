@@ -6,6 +6,7 @@ import { AppError } from './http'
 import { hash, token } from './security'
 import { subscriptionState } from './subscription'
 import { calculateSlots } from './schedule'
+import classes from '../../content/class-options.json'
 import type { bookingInput } from './validation'
 
 const blocking = ['HELD', 'PENDING', 'CONFIRMED', 'DONE'] as const
@@ -69,8 +70,11 @@ export async function reserve(slug: string, input: Reservation, customer?: Custo
       if (!slots.some((slot) => slot.startsAt === startsAt.toISOString())) throw new AppError('slotTaken', 409)
       const service = await tx.service.findUniqueOrThrow({ where: { id_businessId: { id: input.serviceId, businessId: business.id } } })
       const endsAt = new Date(startsAt.getTime() + service.durationMin * 60_000)
+      const car = classes.find(item => item.id === customer?.classId)
       const data = {
-        status: customer ? 'CONFIRMED' as const : 'HELD' as const,
+        status: customer ? business.demo ? 'CONFIRMED' as const : 'PENDING' as const : 'HELD' as const,
+        carClass: car?.name,
+        priceRub: customer ? car ? Math.round(service.priceRub * car.factor / 100) * 100 : service.priceRub : undefined,
         clientName: customer?.name,
         clientPhone: customer?.phone,
         consentAt: customer ? now : undefined,
@@ -97,6 +101,6 @@ export async function reserve(slug: string, input: Reservation, customer?: Custo
 export async function bookingByToken(slug: string, access: string) {
   return db.booking.findFirst({
     where: { accessHash: hash(access), business: { slug }, status: { not: 'HELD' } },
-    select: { id: true, status: true, startsAt: true, service: { select: { name: true } }, business: { select: { timezone: true } } },
+    select: { id: true, status: true, startsAt: true, carClass: true, priceRub: true, service: { select: { name: true } }, business: { select: { timezone: true } } },
   })
 }

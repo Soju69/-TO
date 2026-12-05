@@ -2,48 +2,69 @@
 
 import { useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
-import { Button, Field, Input } from './ui/control'
+import { KeyRound, Mail } from 'lucide-react'
+import { Button, Input } from './ui/control'
 import { message, ru } from '@/lib/ru'
 
-export function AuthForm() {
+export function AuthForm({ reset = false, recovery = false, testLogin = false }: {reset?: boolean; recovery?: boolean; testLogin?: boolean}) {
   const router = useRouter()
-  const [register, setRegister] = useState(false)
-  const [error, setError] = useState('')
-  const [pending, setPending] = useState(false)
+  const [mode,setMode] = useState<'login' | 'forgot'>(recovery ? 'forgot' : 'login')
+  const [error,setError] = useState('')
+  const [pending,setPending] = useState(false)
+  const [sent,setSent] = useState(false)
+  const action = reset ? 'reset' : mode
+  const acceptsAlias = action === 'login' && testLogin
+
+  function toggle() {
+    setMode(mode === 'login' ? 'forgot' : 'login')
+    setError('')
+    setSent(false)
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (pending) return
-    const form = new FormData(event.currentTarget)
+    const form = Object.fromEntries(new FormData(event.currentTarget))
+    if (reset) {
+      const value = location.hash.slice(1)
+      if (!/^[\w-]{43}$/.test(value)) {setError('Запросите новую ссылку для восстановления пароля.');return}
+      form.token = value
+    }
     setPending(true)
     setError('')
     try {
-      const response = await fetch('/api/auth', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...Object.fromEntries(form), action: register ? 'register' : 'login', consent: form.has('consent') }),
+      const response = await fetch('/api/auth',{
+        method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...form,action}),
       })
       const data = await response.json()
-      if (!response.ok) setError(message(data.error))
-      else { router.push('/owner'); router.refresh() }
-    } catch { setError(message('offline')) }
-    finally { setPending(false) }
+      if (!response.ok) setError(data.error === 'resetExpired' ? 'Ссылка истекла или уже использована. Запросите новую.' : message(data.error))
+      else if (action === 'forgot') setSent(true)
+      else if (reset) {
+        history.replaceState(null,'',location.pathname)
+        router.replace('/login?changed=1')
+      } else {
+        router.replace('/owner')
+        router.refresh()
+      }
+    } catch {setError(message('offline'))}
+    finally {setPending(false)}
   }
 
   return <>
-    <h1>{register ? ru.register : ru.login}</h1>
-    <form className="form" onSubmit={submit}>
-      {register && <>
-        <Field label={ru.studioName}><Input name="name" minLength={2} maxLength={90} required /></Field>
-        <Field label={ru.addressCode}><Input name="slug" placeholder="my-studio" pattern="[a-z0-9][a-z0-9\\-]{1,61}[a-z0-9]" required /></Field>
-      </>}
-      <Field label={ru.email}><Input name="email" type="email" autoComplete="email" required maxLength={254} /></Field>
-      <Field label={ru.password}><Input name="password" type="password" autoComplete={register ? 'new-password' : 'current-password'} required minLength={10} maxLength={128} /></Field>
-      {register && <div className="consent"><label><input name="consent" type="checkbox" required /><span>{ru.consent}</span></label> <a href="/privacy">{ru.policy}</a></div>}
-      {error && <p className="error" role="alert">{error}</p>}
-      <Button type="submit" disabled={pending}>{pending ? ru.sending : register ? ru.create : ru.enter}</Button>
-    </form>
-    <div className="auth-switch muted">{register ? ru.switchLogin : ru.switchRegister} <Button type="button" variant="quiet" onClick={() => { setError(''); setRegister(!register) }}>
-      {register ? ru.enter : ru.register}
-    </Button></div>
+    <h1>{reset ? 'Новый пароль' : mode === 'forgot' ? 'Восстановление пароля' : ru.login}</h1>
+    <p className="muted">{reset ? 'Придумайте пароль от 10 символов.' : mode === 'forgot' ? 'Укажите почту, привязанную к кабинету.' : 'Управляйте расписанием и записями студии.'}</p>
+    {sent ? <p className="notice" role="status">Если для почты настроено восстановление, мы отправим ссылку. Если письма нет, обратитесь к администратору внедрения.</p>
+      : <form className="form" onSubmit={submit}>
+        {!reset && <label className="auth-field"><span>{acceptsAlias ? 'Электронная почта или логин' : ru.email}</span><span className="auth-control"><Mail size={18} aria-hidden="true"/>
+          <Input name="email" type={acceptsAlias ? 'text' : 'email'} autoComplete={acceptsAlias ? 'username' : 'email'} placeholder={acceptsAlias ? 'admin' : 'name@studio.ru'} required maxLength={254}/>
+        </span></label>}
+        {action !== 'forgot' && <label className="auth-field"><span>{ru.password}</span><span className="auth-control"><KeyRound size={18} aria-hidden="true"/>
+          <Input name="password" type="password" autoComplete={reset ? 'new-password' : 'current-password'} placeholder="Введите пароль" required minLength={acceptsAlias ? 1 : 10} maxLength={128}/>
+        </span></label>}
+        {error && <p className="error" role="alert">{error}</p>}
+        <Button type="submit" disabled={pending}>{pending ? ru.sending : reset ? 'Сохранить пароль' : mode === 'forgot' ? 'Отправить ссылку' : ru.enter}</Button>
+      </form>}
+    {reset ? <a className="auth-recovery" href="/login?forgot=1">Запросить новую ссылку</a>
+      : <button type="button" className="auth-recovery" onClick={toggle} disabled={pending}>{mode === 'login' ? 'Забыли пароль?' : 'Вернуться ко входу'}</button>}
   </>
 }

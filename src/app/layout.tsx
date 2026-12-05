@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   icons: { icon: '/icon-192.png', apple: '/icon-192.png' },
   appleWebApp: { capable: true, statusBarStyle: 'black-translucent' },
 }
-export const viewport: Viewport = { themeColor: '#000000', viewportFit: 'cover' }
+export const viewport: Viewport = { themeColor: '#090909', viewportFit: 'cover' }
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   await connection()

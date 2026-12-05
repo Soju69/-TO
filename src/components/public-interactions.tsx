@@ -1,7 +1,10 @@
 'use client'
 
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { CalendarDays, Check, ChevronDown, Clock3, Home, LayoutGrid, Link2, MessageCircle, Send, Sparkles, X } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { CalendarDays, Check, Clock3, Link2, Send, Sparkles, X } from 'lucide-react'
+import { CalendarDays as BookingIcon, House as HomeIcon, LayoutGrid as ServicesIcon, MessageCircle as ChatIcon, X as CloseChatIcon } from 'lucide'
+import { MorphIcon } from 'morphicons/react'
+import { BookingCalendar, BookingRail } from './booking-options'
 import { Button, Card, Field, Input } from './ui/control'
 import { dateLabel, message, price, ru } from '@/lib/ru'
 
@@ -11,7 +14,9 @@ type Choice = Slot & { serviceId: string }
 type RecordData = { service: string; startsAt: string; timezone: string; status: keyof typeof ru.status }
 type ChatAnswer = { text: string; choices?: Choice[] }
 
-async function request<T>(slug: string, operation: string, body: unknown, signal?: AbortSignal): Promise<T> {
+export type StudioRequest = <T>(slug: string, operation: string, body: unknown, signal?: AbortSignal) => Promise<T>
+
+async function serverRequest<T>(slug: string, operation: string, body: unknown, signal?: AbortSignal): Promise<T> {
   const response = await fetch('/api/public/' + slug + '/' + operation, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal,
   })
@@ -42,8 +47,8 @@ export function Reveal({ children }: { children: ReactNode }) {
   return children
 }
 
-export function PublicInteractions({ slug, services, timezone, today, lastDay, enabled }: {
-  slug: string; services: Service[]; timezone: string; today: string; lastDay: string; enabled: boolean;
+export function PublicInteractions({ slug, services, timezone, today, lastDay, enabled, request = serverRequest, demo = false }: {
+  slug: string; services: Service[]; timezone: string; today: string; lastDay: string; enabled: boolean; request?: StudioRequest; demo?: boolean;
 }) {
   const [serviceId, setServiceId] = useState('')
   const [date, setDate] = useState(today)
@@ -60,6 +65,8 @@ export function PublicInteractions({ slug, services, timezone, today, lastDay, e
   const [clearStatus, setClearStatus] = useState(false)
   const [nav, setNav] = useState('home')
   const [chat, setChat] = useState(false)
+  const chatToggle = useRef<HTMLButtonElement>(null)
+  const chatPanel = useRef<HTMLElement>(null)
   const [question, setQuestion] = useState('')
   const [answers, setAnswers] = useState<{ question: string; answer: ChatAnswer }[]>([])
   const [asking, setAsking] = useState(false)
@@ -124,7 +131,7 @@ export function PublicInteractions({ slug, services, timezone, today, lastDay, e
         if (!controller.signal.aborted) setSlotResult({ key: slotKey, slots: [], error: message(error.message) })
       })
     return () => controller.abort()
-  }, [date, hold, online, serviceId, slotKey, slug])
+  }, [date, hold, online, request, serviceId, slotKey, slug])
 
   useEffect(() => {
     if (!activeAccess || !online) return
@@ -132,7 +139,22 @@ export function PublicInteractions({ slug, services, timezone, today, lastDay, e
     request<RecordData>(slug, 'record', { access: activeAccess }, controller.signal).then(setRecord)
       .catch((error: Error) => { if (!controller.signal.aborted) setRecordError(message(error.message)) })
     return () => controller.abort()
-  }, [activeAccess, online, slug])
+  }, [activeAccess, online, request, slug])
+
+  const closeChat = useCallback(() => {
+    setChat(false)
+    chatToggle.current?.focus({ preventScroll: true })
+  }, [])
+
+  useEffect(() => {
+    if (!chat) return
+    chatPanel.current?.focus({ preventScroll: true })
+    function dismissChat(event: KeyboardEvent) {
+      if (event.key === 'Escape' && !event.defaultPrevented) closeChat()
+    }
+    window.addEventListener('keydown', dismissChat)
+    return () => window.removeEventListener('keydown', dismissChat)
+  }, [chat, closeChat])
 
   function resetChoice() {
     setSelected('')
@@ -226,36 +248,41 @@ export function PublicInteractions({ slug, services, timezone, today, lastDay, e
 
   return <>
     {enabled ? <section id="booking" className="section" data-reveal>
-      <h2>{ru.booking}</h2><p className="muted section-intro">{ru.bookingIntro}</p>
+      <h2>{ru.booking}</h2><p className="muted section-intro">{demo ? ru.pages.notice : ru.bookingIntro}</p>
       <Card className="booking-card">
         <noscript><p>{ru.noJs}</p></noscript>
         {!online && <p role="status" className="notice">{ru.offlineInfo}</p>}
         <form className="form" onSubmit={book}>
-          <div className="form-grid">
-            <Field label={ru.chooseService}>
-              <span className="select-wrap"><select className="control" required value={serviceId} onChange={(e) => { setServiceId(e.target.value); resetChoice() }}>
-                <option value="">{ru.chooseService}</option>
-                {services.map((item) => <option key={item.id} value={item.id}>{item.name} · {price(item.priceRub)}</option>)}
-              </select><ChevronDown size={16} aria-hidden="true" /></span>
-            </Field>
-            <Field label={ru.date}><Input type="date" min={today} max={lastDay} required value={date} onChange={(e) => { setDate(e.target.value); resetChoice() }} /></Field>
+          <BookingRail label={ru.chooseService} className="booking-services">
+            {services.map((item) => <button key={item.id} type="button" className="booking-service"
+              aria-pressed={serviceId === item.id} onClick={() => { setServiceId(item.id); resetChoice() }}>
+              <span className="booking-service-name">{item.name}</span>
+              <span className="booking-service-details"><strong>{price(item.priceRub)}</strong><span>{item.durationMin} {ru.minutes}</span></span>
+            </button>)}
+          </BookingRail>
+          <div className="booking-schedule">
+            <BookingCalendar date={date} today={today} lastDay={lastDay} onChange={(value) => { setDate(value); resetChoice() }} />
+            <div className="booking-time">
+              <BookingRail label={ru.chooseTime} className="slots">
+                {!serviceId ? <p className="muted">{ru.bookingUi.pickServiceFirst}</p>
+                  : !online ? <p className="muted">{ru.offlineInfo}</p>
+                  : slotResult?.key !== slotKey ? <p className="muted" role="status">{ru.loading}</p>
+                  : slotResult.error ? <p role="alert">{slotResult.error}</p>
+                  : slots.length === 0 ? <p className="muted">{ru.noSlots}</p>
+                  : slots.map((slot) => <Button key={slot.startsAt} type="button" variant={selected === slot.startsAt ? 'primary' : 'outline'}
+                    aria-pressed={selected === slot.startsAt} onClick={() => { if (hold && selected !== slot.startsAt) setHold(undefined); setSelected(slot.startsAt) }}>
+                    {slot.label}
+                  </Button>)}
+              </BookingRail>
+              {hold && <p className="muted">{ru.hold}</p>}
+              {service && selected && <p className="booking-selection" role="status">{service.name} · {dateLabel(selected, timezone)}</p>}
+            </div>
           </div>
-          {serviceId && date && online && <fieldset className="fieldset">
-            <legend>{ru.chooseTime}</legend>
-            {slotResult?.key !== slotKey ? <p className="muted">{ru.loading}</p>
-              : slotResult.error ? <p role="alert">{slotResult.error}</p>
-              : slots.length === 0 ? <p className="muted">{ru.noSlots}</p>
-              : <div className="slots">{slots.map((slot) => <Button key={slot.startsAt} type="button" variant={selected === slot.startsAt ? 'primary' : 'outline'}
-                aria-pressed={selected === slot.startsAt} onClick={() => { if (hold && selected !== slot.startsAt) setHold(undefined); setSelected(slot.startsAt) }}>
-                {slot.label}
-              </Button>)}</div>}
-            {hold && <p className="muted">{ru.hold}</p>}
-          </fieldset>}
-          <div className="form-grid">
+          {!demo && <div className="form-grid">
             <Field label={ru.name}><Input name="name" autoComplete="name" required minLength={2} maxLength={100} /></Field>
             <Field label={ru.phone}><Input name="phone" type="tel" autoComplete="tel" placeholder="+7 900 000-00-00" required maxLength={30} /></Field>
-          </div>
-          <div className="consent"><label><input name="consent" type="checkbox" required /><span>{ru.consent}</span></label> <a href="/privacy">{ru.policy}</a></div>
+          </div>}
+          {!demo && <div className="consent"><label><input name="consent" type="checkbox" required /><span>{ru.consent}</span></label> <a href="/privacy">{ru.policy}</a></div>}
           {bookingError && <p className="error" role="alert">{bookingError}</p>}
           <Button type="submit" disabled={!selected || !online || submitting}><CalendarDays size={18} aria-hidden="true" />{submitting ? ru.sending : ru.submit}</Button>
         </form>
@@ -265,48 +292,53 @@ export function PublicInteractions({ slug, services, timezone, today, lastDay, e
       <h2>{ru.myBooking}</h2>
       <Card className="record-card">
         {record ? <>
-          <div className="record-title"><Check size={20} aria-hidden="true" /> <strong>{ru.status[record.status]}</strong></div>
+          <div className="record-title"><Check size={20} aria-hidden="true" /> <strong>{demo ? ru.pages.record : ru.status[record.status]}</strong></div>
           <p>{record.service} · {dateLabel(record.startsAt, record.timezone)}</p>
+          {demo ? <p className="muted">{ru.pages.notice}</p> : <>
           <p className="muted">{ru.saveLink}</p>
           <div className="row"><Button type="button" variant="outline" onClick={copyRecord}><Link2 size={17} aria-hidden="true" />{copied ? ru.copied : ru.privateLink}</Button>
             {!clearStatus && <Button type="button" variant="quiet" onClick={deleteData} disabled={!online}>{ru.clearData}</Button>}</div>
           {clearStatus && <p role="status">{ru.cleared}</p>}
+          </>}
         </> : <p className="muted">{activeAccess && online && !recordError ? ru.loading : ru.myEmpty}</p>}
         {recordError && <p className="error" role="alert">{recordError}</p>}
       </Card>
     </section>
-    <nav className="bottom-nav glass" aria-label={ru.home}>
-      {([{ id: 'home', title: ru.home, Icon: Home }, { id: 'services', title: ru.services, Icon: LayoutGrid },
-        { id: 'my-booking', title: ru.myBooking, Icon: CalendarDays }]).map(({ id, title, Icon }) =>
-        <a key={id} href={'#' + id} className={nav === id ? 'selected' : ''} aria-current={nav === id ? 'page' : undefined}>
-          <Icon size={20} aria-hidden="true" /><span>{title}</span>
+    <nav className={'bottom-nav glass' + (enabled ? ' with-chat' : '')} aria-label={ru.navigation}>
+      {([{ id: 'home', title: ru.home, icon: HomeIcon }, { id: 'services', title: ru.services, icon: ServicesIcon },
+        { id: 'my-booking', title: ru.myBooking, icon: BookingIcon }]).map(({ id, title, icon }) =>
+        <a key={id} href={'#' + id} className={!chat && nav === id ? 'selected' : ''}
+          aria-label={title} aria-current={nav === id ? 'page' : undefined} onClick={() => setChat(false)}>
+          <MorphIcon icon={icon} size={24} strokeWidth={1.65} reducedMotion="user" />
         </a>)}
+      {enabled && <button type="button" ref={chatToggle} className={chat ? 'selected' : ''}
+        aria-label={ru.assistant} aria-expanded={chat} aria-controls={chat ? 'studio-chat' : undefined}
+        onClick={() => chat ? closeChat() : setChat(true)}>
+        <MorphIcon icon={chat ? CloseChatIcon : ChatIcon} size={24} strokeWidth={1.65} reducedMotion="user" />
+      </button>}
     </nav>
-    {enabled && <div className="chat-anchor">
-      {chat ? <Card className="chat-panel" role="region" aria-label={ru.assistant}>
-        <div className="chat-heading"><strong><Sparkles size={20} aria-hidden="true" />{ru.assistant}</strong>
-          <Button type="button" variant="quiet" aria-label={ru.close} onClick={() => setChat(false)}><X size={20} /></Button></div>
-        <div className="chat-log" aria-live="polite">
-          <p>{ru.assistantHint}</p>
-          <p className="muted">{ru.assistantPrivacy}</p>
-          {answers.map((item, index) => <div key={index} className="chat-pair">
-            <p className="chat-question">{item.question}</p><p className="chat-reply">{item.answer.text}</p>
-            {item.answer.choices?.map((choice) => <Button key={choice.startsAt} type="button" variant="outline" disabled={asking} onClick={() => pick(choice)}>
-              <Clock3 size={15} aria-hidden="true" />{choice.label}
-            </Button>)}
-          </div>)}
-          {chatError && <p className="error" role="alert">{chatError}</p>}
-        </div>
-        <div className="row chat-shortcuts">
-          {[ru.nearest, ru.prices].map((item) => <Button key={item} type="button" variant="outline" disabled={asking || !online} onClick={() => ask(item)}>{item}</Button>)}
-        </div>
-        <form className="row chat-form" onSubmit={(event) => { event.preventDefault(); void ask(question) }}>
-          <Input aria-label={ru.assistantAsk} placeholder={ru.assistantAsk} maxLength={350} value={question} onChange={(e) => setQuestion(e.target.value)} />
-          <Button type="submit" aria-label={ru.send} disabled={asking || !online || !question.trim()}><Send size={19} /></Button>
-        </form>
-      </Card> : <Button type="button" variant="outline" className="chat-trigger" onClick={() => setChat(true)}>
-        <MessageCircle size={21} aria-hidden="true" /><span>{ru.assistant}</span>
-      </Button>}
-    </div>}
+    {enabled && chat && <section id="studio-chat" ref={chatPanel} className="chat-panel card glass"
+      aria-label={ru.assistant} tabIndex={-1}>
+      <div className="chat-heading"><strong><Sparkles size={20} aria-hidden="true" />{ru.assistant}</strong>
+        <Button type="button" variant="quiet" aria-label={ru.close} onClick={closeChat}><X size={20} aria-hidden="true" /></Button></div>
+      <div className="chat-log" aria-live="polite">
+        <p>{ru.assistantHint}</p>
+        <p className="muted">{demo ? ru.pages.notice : ru.assistantPrivacy}</p>
+        {answers.map((item, index) => <div key={index} className="chat-pair">
+          <p className="chat-question">{item.question}</p><p className="chat-reply">{item.answer.text}</p>
+          {item.answer.choices?.map((choice) => <Button key={choice.startsAt} type="button" variant="outline" disabled={asking} onClick={() => pick(choice)}>
+            <Clock3 size={15} aria-hidden="true" />{choice.label}
+          </Button>)}
+        </div>)}
+        {chatError && <p className="error" role="alert">{chatError}</p>}
+      </div>
+      <div className="row chat-shortcuts">
+        {[ru.nearest, ru.prices].map((item) => <Button key={item} type="button" variant="outline" disabled={asking || !online} onClick={() => ask(item)}>{item}</Button>)}
+      </div>
+      <form className="row chat-form" onSubmit={(event) => { event.preventDefault(); void ask(question) }}>
+        <Input aria-label={ru.assistantAsk} placeholder={ru.assistantAsk} maxLength={350} value={question} onChange={(e) => setQuestion(e.target.value)} />
+        <Button type="submit" aria-label={ru.send} disabled={asking || !online || !question.trim()}><Send size={19} aria-hidden="true" /></Button>
+      </form>
+    </section>}
   </>
 }

@@ -1,0 +1,35 @@
+{
+  "name": "Контур",
+  "descriptor": "Студия детейлинга",
+  "hero": {
+    "title": "Детейлинг для вашего авто",
+    "description": "Защитим кузов, вернём блеск и подберём уход под ваш автомобиль.",
+    "imageAlt": "Чёрное спортивное купе в профиль на мокрой площадке"
+  },
+  "timezone": "Europe/Moscow",
+  "contacts": {
+    "address": "Москва",
+    "latitude": 55.7558,
+    "longitude": 37.6176,
+    "cityOnly": true,
+    "hours": "По будням 10:00–19:00 · Выходные 11:00–18:00",
+    "phone": "",
+    "whatsapp": "",
+    "telegram": "",
+    "mapUrl": "https://yandex.ru/maps/213/moscow/",
+    "weekdays": {
+      "opens": "10:00",
+      "closes": "19:00"
+    },
+    "weekends": {
+      "opens": "11:00",
+      "closes": "18:00"
+    },
+    "max": ""
+  },
+  "seo": {
+    "title": "Контур — детейлинг и защита авто в Москве",
+    "description": "Керамика, PPF, полировка, химчистка и тонировка. Узнайте ориентир стоимости для вашего авто и выберите время визита.",
+    "url": "https://soju69.github.io/-TO/preview/"
+  }
+}

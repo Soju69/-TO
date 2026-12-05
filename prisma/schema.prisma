@@ -28,6 +28,15 @@ model Owner {
   createdAt    DateTime   @default(now())
   business     Business?
   sessions     Session[]
+  passwordReset PasswordReset?
+}
+
+model PasswordReset {
+  tokenHash String   @id
+  ownerId   String   @unique @db.Uuid
+  expiresAt DateTime
+  owner     Owner    @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  @@index([expiresAt])
 }
 
 model Session {
@@ -46,6 +55,10 @@ model Business {
   name        String
   description String    @default("")
   address     String    @default("")
+  mapLatitude  Float?
+  mapLongitude Float?
+  telegramUrl  String    @default("")
+  vkUrl        String    @default("")
   phone       String    @default("")
   email       String    @default("")
   timezone    String    @default("Europe/Moscow")
@@ -104,6 +117,8 @@ model Booking {
   service       Service       @relation(fields: [serviceId, businessId], references: [id, businessId])
   clientName    String?
   clientPhone   String?
+  carClass      String?
+  priceRub      Int?
   accessHash    String        @unique
   startsAt      DateTime      @db.Timestamptz(3)
   endsAt        DateTime      @db.Timestamptz(3)

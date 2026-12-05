@@ -33,10 +33,12 @@ export async function save(form: FormData) {
   if (!studio) redirect('/login')
   const businessId = studio.id
   const operation = text(form, 'operation')
-  const tab = ({ payment: 'subscription', service: 'services', archive: 'services', hours: 'schedule',
-    exception: 'schedule', removeDay: 'schedule', status: 'bookings', anonymize: 'bookings',
+  const tab = ({ payment: 'billing', service: 'services', archive: 'services', hours: 'schedule',
+    exception: 'schedule', removeDay: 'schedule', status: 'bookings', decision: 'pending', anonymize: 'bookings',
     upload: 'profile', removeMedia: 'profile', profile: 'profile', telegram: 'profile', disconnectTelegram: 'profile', email: 'profile' } as Record<string, string>)[operation] ?? 'overview'
-  let destination = '/owner?tab=' + tab
+  const date = day.safeParse(text(form,'date'))
+  const target = '/owner?tab=' + tab + (tab === 'bookings' && date.success ? '&date=' + date.data : '')
+  let destination = target
   try {
     if (await limited(new Request('http://localhost', { headers: await headers() }), 'owner-action', 35, businessId)) throw new AppError('rate', 429)
     if (operation === 'payment') {
@@ -70,11 +72,23 @@ export async function save(form: FormData) {
         const object = text(form, 'id')
         switch (operation) {
           case 'profile': {
-            const values = parse(z.object({
+            const coordinate = (min: number, max: number) => z.string().trim().regex(/^(?:-?\d+(?:\.\d+)?(?:e[+-]?\d+)?|)$/i).transform((value) => value === '' ? null : Number(value))
+              .pipe(z.number().min(min).max(max).nullable())
+            const socialUrl = (hostname: RegExp) => z.union([z.literal(''),
+              z.url({ protocol: /^https$/, hostname }).max(300).refine((value) => {
+                const url = new URL(value)
+                return !url.username && !url.password && !url.port && url.pathname.length > 1
+              }),
+            ])
+            const profile = z.object({
               name: z.string().trim().min(2).max(90), description: z.string().trim().max(500),
               address: z.string().trim().max(250), phone: z.union([z.literal(''), phone]),
               email: z.union([z.literal(''), z.email().max(254)]), timezone: zone,
-            }), Object.fromEntries(['name', 'description', 'address', 'phone', 'email', 'timezone'].map((key) => [key, text(form, key)])))
+              mapLatitude: coordinate(-85, 85), mapLongitude: coordinate(-180, 180),
+              telegramUrl: socialUrl(/^t\.me$/), vkUrl: socialUrl(/^(www\.)?vk\.(com|ru)$/),
+            }).refine((value) => (value.mapLatitude === null) === (value.mapLongitude === null))
+            const fields = ['name', 'description', 'address', 'phone', 'email', 'timezone', 'mapLatitude', 'mapLongitude', 'telegramUrl', 'vkUrl']
+            const values = parse(profile, Object.fromEntries(fields.map((key) => [key, text(form, key)])))
             if (values.timezone !== studio.timezone && await tx.booking.count({
               where: { businessId, startsAt: { gt: new Date() }, status: { in: ['HELD', 'PENDING', 'CONFIRMED'] } },
             })) throw new AppError('unavailable')
@@ -128,11 +142,16 @@ export async function save(form: FormData) {
             await audit('hours.exception')
             break
           }
+          case 'decision':
           case 'status':
           case 'anonymize': {
             const bookingId = parse(id, object)
             const where = { id: bookingId, businessId, status: { not: 'HELD' as const } }
-            if (operation === 'status') {
+            if (operation === 'decision') {
+              const status = parse(z.enum(['CONFIRMED','CANCELLED']),text(form,'status'))
+              const changed = await tx.booking.updateMany({where:{id:bookingId,businessId,status:'PENDING'},data:{status}})
+              if (!changed.count) throw new AppError('notFound',404)
+            } else if (operation === 'status') {
               const status = parse(z.enum(['CONFIRMED', 'CANCELLED', 'DONE', 'PENDING']), text(form, 'status'))
               await tx.booking.updateMany({ where, data: { status } })
             } else await tx.booking.updateMany({ where, data: { clientName: null, clientPhone: null, consentAt: null } })
@@ -168,7 +187,7 @@ export async function save(form: FormData) {
       destination += '&saved=1'
     }
   } catch (error) {
-    destination = '/owner?tab=' + tab + '&error=' + (error instanceof AppError ? error.code : 'unavailable')
+    destination = target + '&error=' + (error instanceof AppError ? error.code : 'unavailable')
   }
   redirect(destination)
 }

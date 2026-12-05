@@ -40,9 +40,12 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm audit --omit=dev --audit-level=high
+      - run: npm run build:pages
+      - run: diff -qr pages-dist preview
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+      - run: npm run test:e2e:pages
       - uses: actions/upload-artifact@v4
         if: always()
         with:

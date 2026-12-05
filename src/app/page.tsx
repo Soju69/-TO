@@ -5,5 +5,5 @@ export const dynamic = 'force-dynamic'
 
 export default async function Home() {
   const demo = await db.business.findUnique({ where: { slug: 'demo' }, select: { demo: true } })
-  redirect(demo?.demo ? '/b/demo' : '/login')
+  redirect(demo?.demo ? '/studio/demo' : '/login')
 }

@@ -20,6 +20,7 @@ export const callback = z.object({
 })
 
 export const billingAmount = () => positiveInt(process.env.SUBSCRIPTION_PRICE_RUB, 0)
+export const billingPeriodDays = () => positiveInt(process.env.SUBSCRIPTION_PERIOD_DAYS, 30)
 export function billingEnabled() {
   return billingAmount() > 0 && Boolean(process.env.PLATEGA_MERCHANT_ID && process.env.PLATEGA_SECRET)
 }
@@ -45,12 +46,12 @@ class PlategaProvider implements PaymentProvider {
   }
 
   async create({ id, businessId, amount, method }: Parameters<PaymentProvider['create']>[0]) {
-    const billing = new URL('/owner?tab=subscription', appOrigin()).href
+    const billing = '/owner?tab=billing&payment='
     return checkout.parse(await this.call('/transaction/process', {
       paymentMethod: method === 'sbp' ? 2 : 11,
       paymentDetails: { amount, currency: 'RUB' },
       description: 'Подписка на онлайн-запись',
-      return: billing, failedUrl: billing, payload: id,
+      return: new URL(billing + 'return', appOrigin()).href, failedUrl: new URL(billing + 'failed', appOrigin()).href, payload: id,
       metadata: { userId: businessId, user_email: businessId + '@mail.ru' },
     }))
   }
@@ -63,7 +64,7 @@ export async function beginPayment(businessId: string, method: Method, provider:
   if (!billingEnabled()) throw new AppError('unavailable', 503)
   const amountRub = billingAmount()
   const payment = await db.payment.create({ data: {
-    businessId, amountRub, method, periodDays: positiveInt(process.env.SUBSCRIPTION_PERIOD_DAYS, 30),
+    businessId, amountRub, method, periodDays: billingPeriodDays(),
   } })
   const checkout = await provider.create({ id: payment.id, businessId, amount: amountRub, method })
   const saved = await db.payment.update({ where: { id: payment.id }, data: { providerId: checkout.transactionId } })

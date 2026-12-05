@@ -7,3 +7,7 @@ next-env.d.ts
 playwright-report/
 test-results/
 uploads/
+
+pages-dist/
+
+/public/studio-app/

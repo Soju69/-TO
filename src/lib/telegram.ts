@@ -43,16 +43,20 @@ export function emailEnabled() {
   return Boolean(process.env.SMTP_URL && process.env.SMTP_FROM)
 }
 
-export async function remindRenewals(now: Date) {
-  const telegram = Boolean(telegramName())
-  const email = emailEnabled()
-  if (!telegram && !email) return 0
-  const smtp = email ? new URL(process.env.SMTP_URL!) : null
-  const transport = smtp && ['smtp:', 'smtps:'].includes(smtp.protocol) ? nodemailer.createTransport({
+export function emailTransport() {
+  const smtp = emailEnabled() ? new URL(process.env.SMTP_URL!) : null
+  return smtp && ['smtp:', 'smtps:'].includes(smtp.protocol) ? nodemailer.createTransport({
     host: smtp.hostname, port: smtp.port ? Number(smtp.port) : undefined, secure: smtp.protocol === 'smtps:',
     auth: smtp.username ? { user: decodeURIComponent(smtp.username), pass: decodeURIComponent(smtp.password) } : undefined,
     connectionTimeout: 5000, greetingTimeout: 5000, socketTimeout: 8000, requireTLS: true,
   }) : null
+}
+
+export async function remindRenewals(now: Date) {
+  const telegram = Boolean(telegramName())
+  const email = emailEnabled()
+  if (!telegram && !email) return 0
+  const transport = emailTransport()
   const until = new Date(now.getTime() + positiveInt(process.env.RENEWAL_NOTICE_DAYS, 3) * 86400_000)
   const pending = await db.subscription.findMany({
     where: { currentPeriodEnd: { gt: now, lte: until }, business: {
@@ -63,7 +67,7 @@ export async function remindRenewals(now: Date) {
     } } },
     orderBy: { currentPeriodEnd: 'asc' },
   })
-  const link = new URL('/owner?tab=subscription', appOrigin()).href
+  const link = new URL('/owner?tab=billing', appOrigin()).href
   const text = 'Срок подписки студии скоро закончится. Продлить подписку можно в кабинете. ' + link
   let sent = 0
   for (const item of pending) {

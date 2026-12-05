@@ -1,15 +1,37 @@
 import { expect, test } from '@playwright/test'
-import { randomInt, randomUUID } from 'node:crypto'
+import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto'
+import { execFileSync } from 'node:child_process'
+import { PrismaPg } from '@prisma/adapter-pg'
+import { PrismaClient } from '@prisma/client'
 import { DateTime } from 'luxon'
 
 const tomorrow = () => DateTime.now().setZone('Europe/Moscow').plus({ days: 1 }).toISODate()!
 const phone = () => '+7999' + String(randomInt(10_000_000)).padStart(7, '0')
 
+function provision() {
+  const tenant = 'test-' + randomUUID().slice(0,8)
+  const email = tenant + '@example.test'
+  const password = 'test-password-123'
+  execFileSync(process.execPath,['scripts/provision-owner.mjs','--email',email,'--slug',tenant,'--name','Тестовая студия'],{input:password})
+  return {tenant,email,password}
+}
+
+async function login(page: import('@playwright/test').Page,email: string,password: string) {
+  await page.goto('/login')
+  await page.getByLabel('Электронная почта').fill(email)
+  await page.getByLabel('Пароль').fill(password)
+  await page.getByRole('button',{name:'Войти',exact:true}).click()
+  await expect(page.getByRole('heading',{name:'Обзор'})).toBeVisible()
+}
+
 test('a guest books a service, reopens the private link and deletes contact details', async ({ page, context, browser }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await page.goto('/b/demo')
   await page.getByRole('link', { name: 'Выбрать', exact: true }).first().click()
-  await page.getByLabel('Дата', { exact: true }).fill(tomorrow())
+  const calendar = page.getByRole('region', { name: 'Дата' })
+  const day = calendar.locator('[data-date="' + tomorrow() + '"]')
+  if (!await day.count()) await calendar.getByRole('button', { name: 'Следующий месяц' }).click()
+  await day.click()
   const slot = page.locator('.slots button').first()
   await expect(slot).toBeVisible()
   await slot.click()
@@ -49,17 +71,9 @@ test('two simultaneous writes for overlapping services cannot both succeed', asy
   expect(winner.map((response) => response.status()).sort()).toEqual([200, 409])
 })
 
-test('owner can register, publish a service and cannot change another studio service', async ({ page, browser, baseURL }) => {
-  const tenant = 'test-' + randomUUID().slice(0, 8)
-  await page.goto('/login')
-  await page.getByRole('button', { name: 'Создать студию' }).click()
-  await page.getByLabel('Название студии').fill('Тестовая студия')
-  await page.getByLabel('Адрес страницы').fill(tenant)
-  await page.getByLabel('Электронная почта').fill(tenant + '@example.test')
-  await page.getByLabel('Пароль').fill('test-password-123')
-  await page.getByRole('checkbox').check()
-  await page.getByRole('button', { name: 'Зарегистрироваться' }).click()
-  await expect(page.getByRole('heading', { name: 'Обзор' })).toBeVisible()
+test('a provisioned owner can publish a service and cannot change another studio service', async ({ page, browser, baseURL }) => {
+  const {tenant,email,password} = provision()
+  await login(page,email,password)
   await page.getByRole('link', { name: 'Каталог услуг' }).click()
   await page.getByLabel('Название услуги').fill('Пробная услуга')
   await page.getByLabel('Цена, ₽').fill('3000')
@@ -79,6 +93,80 @@ test('owner can register, publish a service and cannot change another studio ser
   await customer.close()
 })
 
+test('live studio writes a pending booking and the owner confirms it in PostgreSQL', async ({page,browser,baseURL}) => {
+  const {tenant,email,password} = provision()
+  await login(page,email,password)
+  await page.getByRole('link',{name:'Каталог услуг'}).click()
+  await page.getByLabel('Название услуги').fill('Мойка для проверки')
+  await page.getByLabel('Цена, ₽').fill('2500')
+  await page.getByRole('button',{name:'Добавить услугу'}).click()
+  await expect(page.getByRole('status')).toHaveText('Изменения сохранены.')
+  const customer = await browser.newPage()
+  await customer.goto(baseURL + '/studio/' + tenant)
+  await customer.getByRole('link',{name:'Выбрать · Мойка для проверки'}).click()
+  const form = customer.locator('#booking')
+  await form.getByRole('radio',{name:'Кроссовер'}).check()
+  await form.getByRole('button',{name:'Продолжить'}).click()
+  const day = form.locator('[data-date="' + tomorrow() + '"]')
+  if (!await day.count()) await form.getByRole('button',{name:'Следующий месяц'}).click()
+  await day.click()
+  await form.locator('.p-time-slots button').first().click()
+  await form.getByRole('button',{name:'Продолжить'}).click()
+  await expect(form.locator('[aria-invalid=true]')).toHaveCount(0)
+  await form.getByRole('textbox',{name:'Имя',exact:true}).fill('Проверочный клиент')
+  await form.getByRole('textbox',{name:'Телефон',exact:true}).fill(phone())
+  await form.getByRole('checkbox').check()
+  await form.getByRole('button',{name:'Подтвердить запись'}).click()
+  const card = customer.locator('.p-visit-banner')
+  await expect(card).toContainText('В обработке')
+  await page.goto('/owner?tab=bookings')
+  await expect(page.getByText('На эту дату записей нет.')).toBeVisible()
+  await page.getByRole('link',{name:'Следующий день'}).click()
+  await expect(page.getByText('Проверочный клиент')).toBeVisible()
+  await page.goto('/owner?tab=pending')
+  await expect(page.getByRole('heading',{name:'Мойка для проверки'})).toBeVisible()
+  await page.getByRole('button',{name:'Подтвердить запись'}).click()
+  await expect(page.getByText('Нет записей, которые нужно подтвердить.')).toBeVisible()
+  await customer.reload()
+  await expect(card).toContainText('Ждём вас')
+  await expect(card).toContainText(/3\s000/)
+  await customer.close()
+})
+
+test('login is closed to registration and reset links are single-use', async ({page,request,baseURL,browser}) => {
+  const {email,password} = provision()
+  await login(page,email,password)
+  const anonymous = await browser.newPage()
+  await anonymous.goto(baseURL + '/owner')
+  await expect(anonymous).toHaveURL(/\/login$/)
+  await expect(anonymous.getByText('Создать студию')).toHaveCount(0)
+  await anonymous.getByRole('button',{name:'Забыли пароль?'}).click()
+  await anonymous.getByLabel('Электронная почта').fill(email)
+  await anonymous.getByRole('button',{name:'Отправить ссылку'}).click()
+  await expect(anonymous.getByRole('status')).toContainText('отправим ссылку')
+  const origin = baseURL!
+  const register = await request.post('/api/auth',{headers:{origin},data:{action:'register',email,password}})
+  expect(register.status()).toBe(400)
+
+  const db = new PrismaClient({adapter:new PrismaPg({connectionString:process.env.DATABASE_URL})})
+  const token = randomBytes(32).toString('base64url')
+  try {
+    const owner = await db.owner.findUniqueOrThrow({where:{email}})
+    await db.passwordReset.upsert({where:{ownerId:owner.id},create:{ownerId:owner.id,tokenHash:createHash('sha256').update(token).digest('hex'),
+      expiresAt:new Date(Date.now() + 60_000)},update:{tokenHash:createHash('sha256').update(token).digest('hex'),expiresAt:new Date(Date.now() + 60_000)}})
+  } finally {await db.$disconnect()}
+  await anonymous.goto(baseURL + '/login/reset#' + token)
+  await anonymous.getByLabel('Пароль',{exact:true}).fill('new-password-123')
+  await anonymous.getByRole('button',{name:'Сохранить пароль'}).click()
+  await expect(anonymous.getByRole('status')).toContainText('Пароль обновлён')
+  const replay = await request.post('/api/auth',{headers:{origin},data:{action:'reset',token,password:'another-password-123'}})
+  expect(replay.status()).toBe(400)
+  await page.goto('/owner')
+  await expect(page).toHaveURL(/\/login$/)
+  await login(anonymous,email,'new-password-123')
+  await anonymous.close()
+})
+
 for (const [width, height] of [[375, 812], [390, 844]]) {
   test('mobile glass, scroll and reduced motion at ' + width + 'px', async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height })
@@ -92,6 +180,7 @@ for (const [width, height] of [[375, 812], [390, 844]]) {
     const after = await hero.boundingBox()
     expect(Math.abs(before!.y - after!.y - 120)).toBeLessThan(3)
     expect(await hero.evaluate((element) => getComputedStyle(element).backdropFilter)).toContain('blur')
+    expect(await page.locator('.hero-refraction .hero-scene').evaluate((element) => getComputedStyle(element).filter)).toContain('studio-ribbed-glass')
     expect(await page.locator('.before-reveal').count()).toBe(0)
     await page.getByRole('heading', { name: 'Моя запись' }).scrollIntoViewIfNeeded()
     await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))

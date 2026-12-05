@@ -1,5 +1,5 @@
 /* global self, caches */
-const CACHE = 'studio-shell-v1'
+const CACHE = 'studio-shell-v2'
 const OFFLINE = '/offline.html'
 
 self.addEventListener('install', (event) => {
@@ -22,7 +22,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(fetch(request).catch(() => caches.match(OFFLINE)))
     return
   }
-  if (url.pathname.startsWith('/_next/static/') || url.pathname === '/manifest.webmanifest' || /^\/icon-\d+\.png$/.test(url.pathname)) {
+  if (url.pathname.startsWith('/_next/static/') || url.pathname.startsWith('/studio-app/assets/') || url.pathname === '/manifest.webmanifest' || /^\/icon-\d+\.png$/.test(url.pathname)) {
     event.respondWith((async () => {
       const cache = await caches.open(CACHE)
       const found = await cache.match(request)

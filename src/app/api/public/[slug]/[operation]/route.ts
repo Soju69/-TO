@@ -42,7 +42,7 @@ export async function POST(request: Request, { params }: Context) {
         after(async () => {
           await Promise.all([notifyBooking(booking.businessId), pushBooking(booking.businessId)])
         })
-        result = { access, startsAt: booking.startsAt, status: booking.status }
+        result = { access, startsAt: booking.startsAt, status: booking.status, carClass:booking.carClass, priceRub:booking.priceRub }
         break
       }
       case 'hold': {
@@ -68,7 +68,7 @@ export async function POST(request: Request, { params }: Context) {
             where: { id: booking.id }, data: { clientName: null, clientPhone: null, consentAt: null },
           })
         }
-        result = { status: booking.status, startsAt: booking.startsAt, service: booking.service.name, timezone: booking.business.timezone }
+        result = { status: booking.status, startsAt: booking.startsAt, service: booking.service.name, timezone: booking.business.timezone, carClass:booking.carClass, priceRub:booking.priceRub }
         break
       }
       default: throw new AppError('notFound', 404)

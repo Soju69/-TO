@@ -1,15 +1,15 @@
 import Link from 'next/link'
 import Image from 'next/image'
 import { redirect } from 'next/navigation'
-import { CalendarDays, CarFront, Clock3, CreditCard, ExternalLink, LayoutDashboard, LayoutGrid, LogOut, Settings2 } from 'lucide-react'
+import { CalendarDays, CarFront, Check, ChevronLeft, ChevronRight, Clock3, CreditCard, ExternalLink, LayoutDashboard, LayoutGrid, LogOut, Settings2, X } from 'lucide-react'
 import { DateTime } from 'luxon'
 import type { Service } from '@prisma/client'
 import { Button, Card, Field, Input } from '@/components/ui/control'
 import { currentBusiness } from '@/lib/security'
 import { db } from '@/lib/db'
 import { dateLabel, message, price, ru } from '@/lib/ru'
-import { subscriptionState } from '@/lib/subscription'
-import { billingAmount, billingEnabled } from '@/lib/payments'
+import { renewalDetails, subscriptionState } from '@/lib/subscription'
+import { billingAmount, billingEnabled, billingPeriodDays } from '@/lib/payments'
 import { day } from '@/lib/validation'
 import { emailEnabled, telegramName } from '@/lib/telegram'
 import { vapid } from '@/lib/web-push'
@@ -19,11 +19,12 @@ import { logout, save } from './actions'
 const t = ru.cabinet
 const tabs = [
   ['overview', t.overview, LayoutDashboard],
-  ['bookings', t.bookings, CalendarDays],
+  ['bookings', 'По дням', CalendarDays],
+  ['pending', 'Ожидают подтверждения', Clock3],
   ['services', t.services, LayoutGrid],
   ['schedule', t.schedule, Clock3],
   ['profile', t.profile, Settings2],
-  ['subscription', t.subscription, CreditCard],
+  ['billing', 'Биллинг', CreditCard],
 ] as const
 
 function Action({ operation, id, children, className = 'form' }: { operation: string; id?: string; children: React.ReactNode; className?: string }) {
@@ -68,6 +69,7 @@ async function Overview({ studio, period }: { studio: Studio; period: number }) 
   ])
   const services = await db.service.findMany({ where: { businessId: studio.id, id: { in: statistics.map((row) => row.serviceId) } } })
   return <>
+    <div className="row"><Link href="/owner?tab=bookings" className="button button-outline">Записи на сегодня</Link><Link href="/owner?tab=pending" className="button button-outline">Ожидают подтверждения</Link></div>
     <div className="row filters"><Link href="/owner?period=7" aria-current={period === 7 ? 'true' : undefined}>{t.week}</Link><Link href="/owner?period=30" aria-current={period === 30 ? 'true' : undefined}>{t.month}</Link></div>
     <div className="stat-grid">
       <Card className="owner-card"><p className="muted">{t.bookings}</p><strong className="stat-number">{statistics.reduce((total, row) => total + row._count._all, 0)}</strong></Card>
@@ -82,41 +84,60 @@ async function Overview({ studio, period }: { studio: Studio; period: number }) 
   </>
 }
 
-async function Bookings({ studio, from, to }: { studio: Studio; from?: string; to?: string }) {
+const bookingFields = {service:{select:{name:true,priceRub:true}}} as const
+
+async function Bookings({studio, date}: {studio:Studio; date?:string}) {
   const today = DateTime.now().setZone(studio.timezone).startOf('day')
-  const start = day.safeParse(from).success ? DateTime.fromISO(from!, { zone: studio.timezone }) : today
-  const proposed = day.safeParse(to).success ? DateTime.fromISO(to!, { zone: studio.timezone }) : start.plus({ days: 6 })
-  const end = proposed >= start && proposed <= start.plus({ days: 90 }) ? proposed : start.plus({ days: 6 })
-  const bookings = await db.booking.findMany({
-    where: { businessId: studio.id, startsAt: { gte: start.toJSDate(), lt: end.plus({ days: 1 }).toJSDate() }, status: { not: 'HELD' } },
-    orderBy: { startsAt: 'asc' }, include: { service: { select: { name: true } } },
+  const selected = date && day.safeParse(date).success ? DateTime.fromISO(date,{zone:studio.timezone}) : today
+  const href = (value:DateTime) => '/owner?tab=bookings&date=' + value.toISODate()
+  const records = await db.booking.findMany({
+    where:{businessId:studio.id,startsAt:{gte:selected.toJSDate(),lt:selected.plus({days:1}).toJSDate()},status:{not:'HELD'}},
+    orderBy:{startsAt:'asc'},include:bookingFields,
   })
-  const days = Array.from({ length: Math.min(7, Math.floor(end.diff(start, 'days').days) + 1) }, (_, index) => start.plus({ days: index }))
+  const confirmed = records.filter(item => item.status === 'CONFIRMED' || item.status === 'DONE').length
+  const pending = records.filter(item => item.status === 'PENDING').length
   return <>
-    <form className="row filters" action="/owner">
-      <input type="hidden" name="tab" value="bookings" />
-      <Field label={t.from}><Input type="date" name="from" defaultValue={start.toISODate()!} /></Field>
-      <Field label={t.to}><Input type="date" name="to" defaultValue={end.toISODate()!} /></Field>
-      <Button type="submit">{t.filter}</Button>
-    </form>
-    <div className="calendar-strip">{days.map((date) => {
-      const iso = date.toISODate()!
-      const count = bookings.filter((item) => DateTime.fromJSDate(item.startsAt, { zone: studio.timezone }).toISODate() === iso).length
-      return <Link key={iso} href={'/owner?tab=bookings&from=' + iso + '&to=' + iso} className="card">
-        <span>{date.setLocale('ru').toFormat('ccc')}</span><strong>{date.day}</strong><span>{count}</span>
-      </Link>
-    })}</div>
-    {bookings.length ? <div className="owner-stack">{bookings.map((item) => <Card className="owner-card booking-row" key={item.id}>
-      <div><time className="muted">{dateLabel(item.startsAt, studio.timezone)}</time><h3>{item.service.name}</h3>
+    <div className="day-toolbar">
+      <Link href={href(selected.minus({days:1}))} className="button button-outline" aria-label="Предыдущий день"><ChevronLeft size={20}/></Link>
+      <time dateTime={selected.toISODate()!}>{selected.setLocale('ru').toFormat('cccc, d MMMM')}</time>
+      <Link href={href(selected.plus({days:1}))} className="button button-outline" aria-label="Следующий день"><ChevronRight size={20}/></Link>
+      {!selected.hasSame(today,'day') && <Link href={href(today)} className="button button-quiet">Сегодня</Link>}
+    </div>
+    <div className="stat-grid owner-day-stats">
+      <Card className="owner-card"><p className="muted">Всего записей</p><strong className="stat-number">{records.length}</strong></Card>
+      <Card className="owner-card"><p className="muted">Подтверждены и завершены</p><strong className="stat-number">{confirmed}</strong></Card>
+      <Card className="owner-card"><Link href="/owner?tab=pending">Ожидают подтверждения</Link><strong className="stat-number">{pending}</strong></Card>
+    </div>
+    {records.length ? <div className="owner-stack">{records.map(item => <Card className="owner-card booking-row" key={item.id}>
+      <div><time className="muted">{dateLabel(item.startsAt,studio.timezone)}</time><h3>{item.service.name}</h3>
         <p>{item.clientName ?? t.anonymous}{item.clientPhone && <> · <a href={'tel:' + item.clientPhone}>{item.clientPhone}</a></>}</p></div>
       <Action operation="status" id={item.id} className="row">
+        <input type="hidden" name="date" value={selected.toISODate()!}/>
         <Field label={t.status}><select className="control" name="status" defaultValue={item.status}>
-          {(['PENDING', 'CONFIRMED', 'CANCELLED', 'DONE'] as const).map((status) => <option key={status} value={status}>{ru.status[status]}</option>)}
+          {(['PENDING','CONFIRMED','CANCELLED','DONE'] as const).map(status => <option key={status} value={status}>{ru.status[status]}</option>)}
         </select></Field><Button type="submit" variant="outline">{t.save}</Button>
       </Action>
-      {(item.clientName || item.clientPhone) && <Action operation="anonymize" id={item.id} className="row"><Button type="submit" variant="quiet">{t.anonymize}</Button></Action>}
-    </Card>)}</div> : <Card className="empty">{t.noBookings}</Card>}
+      {(item.clientName || item.clientPhone) && <Action operation="anonymize" id={item.id} className="row">
+        <input type="hidden" name="date" value={selected.toISODate()!}/>
+        <Button type="submit" variant="quiet">{t.anonymize}</Button>
+      </Action>}
+    </Card>)}</div> : <Card className="empty">На эту дату записей нет.</Card>}
   </>
+}
+
+async function PendingBookings({studio}: {studio:Studio}) {
+  const records = await db.booking.findMany({
+    where:{businessId:studio.id,status:'PENDING'},orderBy:{startsAt:'asc'},include:bookingFields,
+  })
+  return records.length ? <div className="owner-stack">{records.map(item => <Card className="owner-card owner-pending-row" key={item.id}>
+    <div><time className="muted">{dateLabel(item.startsAt,studio.timezone)}</time><h3>{item.service.name}</h3>
+      <p>{item.clientName ?? t.anonymous}{item.clientPhone && <> · <a href={'tel:' + item.clientPhone}>{item.clientPhone}</a></>}</p>
+    </div>
+    <Action operation="decision" id={item.id} className="row">
+      <Button className="owner-decision-yes" type="submit" name="status" value="CONFIRMED" aria-label="Подтвердить запись" title="Подтвердить"><Check size={23} aria-hidden="true"/></Button>
+      <Button className="owner-decision-no" type="submit" name="status" value="CANCELLED" aria-label="Отменить запись" title="Отменить"><X size={23} aria-hidden="true"/></Button>
+    </Action>
+  </Card>)}</div> : <Card className="empty">Нет записей, которые нужно подтвердить.</Card>
 }
 
 async function Schedule({ studio }: { studio: Studio }) {
@@ -162,6 +183,12 @@ async function Profile({ studio }: { studio: Studio }) {
         <Field label={ru.phone}><Input type="tel" name="phone" defaultValue={studio.phone} maxLength={30} /></Field>
         <Field label={ru.email}><Input type="email" name="email" defaultValue={studio.email} maxLength={254} /></Field>
       </div>
+      <div className="form-grid">
+        <Field label={ru.location.latitude}><Input type="number" step="any" min={-85} max={85} name="mapLatitude" defaultValue={studio.mapLatitude ?? ''} /></Field>
+        <Field label={ru.location.longitude}><Input type="number" step="any" min={-180} max={180} name="mapLongitude" defaultValue={studio.mapLongitude ?? ''} /></Field>
+        <Field label={ru.location.telegram}><Input type="url" name="telegramUrl" defaultValue={studio.telegramUrl} maxLength={300} /></Field>
+        <Field label={ru.location.vkUrl}><Input type="url" name="vkUrl" defaultValue={studio.vkUrl} maxLength={300} /></Field>
+      </div>
       <Field label={t.timezone}><Input name="timezone" defaultValue={studio.timezone} required maxLength={60} /></Field>
       <Button type="submit">{t.save}</Button>
     </Action></Card>
@@ -195,42 +222,67 @@ async function Profile({ studio }: { studio: Studio }) {
   </div>
 }
 
-async function Subscription({ studio }: { studio: Studio }) {
-  const payments = await db.payment.findMany({ where: { businessId: studio.id }, orderBy: { createdAt: 'desc' }, take: 30 })
+const dayWord = (count:number) => ({one:'день',few:'дня',many:'дней',other:'дня',zero:'дней',two:'дня'})[new Intl.PluralRules('ru').select(count)]
+
+async function Billing({studio, payment}: {studio:Studio; payment?:string}) {
+  const payments = await db.payment.findMany({where:{businessId:studio.id},orderBy:{createdAt:'desc'},take:30})
   const end = studio.subscription?.currentPeriodEnd
+  const {state,remaining,graceEnd} = renewalDetails(end)
+  const amount = billingAmount()
+  const period = billingPeriodDays()
+  const active = state === 'active'
   return <div className="owner-stack">
-    <Card className="owner-card">
-      <h2>{t.subscriptionState[subscriptionState(end)]}</h2>
-      {end && <p>{t.validUntil} {dateLabel(end, studio.timezone)}</p>}
-      {billingEnabled() ? <><p>{price(billingAmount())}</p><Action operation="payment" className="row">
-        <Button type="submit" name="method" value="sbp">{t.sbp}</Button><Button type="submit" variant="outline" name="method" value="card">{t.card}</Button>
-      </Action></> : <p className="muted">{t.paymentOff}</p>}
+    {payment === 'return' && <p className="notice" role="status">Статус подписки обновляется после подтверждения платежа. Результат появится в истории.</p>}
+    {payment === 'failed' && <p className="notice" role="status">Страница оплаты закрыта без подтверждения. Проверьте историю платежей перед повторной попыткой.</p>}
+    <Card className="owner-card billing-hero">
+      <span className="billing-status" data-state={state}>{t.subscriptionState[state]}</span>
+      <h2>{active ? 'До продления' : state === 'grace' ? 'Пора продлить подписку' : 'Подписка закончилась'}</h2>
+      {active && <p className="billing-count"><strong>{remaining}</strong> {dayWord(remaining)}</p>}
+      {end && <p className="muted">{active ? 'Подписка действует до' : 'Оплаченный период закончился'} <time dateTime={end.toISOString()}>{dateLabel(end,studio.timezone)}</time></p>}
+      {graceEnd && <p>Запись доступна до <time dateTime={graceEnd.toISOString()}>{dateLabel(graceEnd,studio.timezone)}</time>.</p>}
+    </Card>
+    <Card className="owner-card billing-plan">
+      <div>
+        <h2>Продление подписки</h2>
+        <p className="muted">Страница студии, онлайн-запись и кабинет для управления визитами.</p>
+        <p className="billing-price"><strong>{amount ? price(amount) : 'Тариф уточняется'}</strong>
+          {amount > 0 && <span> за {period} {dayWord(period)}</span>}</p>
+        <p className="muted">{active ? 'После оплаты новый период добавится к текущему.' : 'Новый период начнётся после подтверждения оплаты.'}</p>
+      </div>
+      {billingEnabled() ? <Action operation="payment" className="billing-actions">
+        <Button type="submit" name="method" value="sbp">{t.sbp}</Button>
+        <Button type="submit" variant="outline" name="method" value="card">{t.card}</Button>
+        <p className="muted">Оплата проходит на защищённой странице Platega.</p>
+      </Action> : <p className="notice">Оплата станет доступна после подключения платёжной системы.</p>}
     </Card>
     <Card className="owner-card"><h2>{t.paymentHistory}</h2>
-      {payments.length ? <ul className="record-list">{payments.map((item) => <li key={item.id}><time>{dateLabel(item.createdAt, studio.timezone)}</time>
-        <span>{t.paymentStatus[item.status]}</span><strong>{price(item.amountRub)}</strong></li>)}</ul> : <p className="muted">{t.noPayments}</p>}
+      {payments.length ? <ul className="record-list billing-history">{payments.map(item => <li key={item.id}>
+        <time dateTime={item.createdAt.toISOString()}>{dateLabel(item.createdAt,studio.timezone)}</time>
+        <span>{t.paymentStatus[item.status]}</span><strong>{price(item.amountRub)}</strong>
+      </li>)}</ul> : <p className="muted">{t.noPayments}</p>}
     </Card>
   </div>
 }
 
-export default async function Owner({ searchParams }: { searchParams: Promise<{ tab?: string; period?: string; saved?: string; error?: string; from?: string; to?: string }> }) {
+export default async function Owner({ searchParams }: { searchParams: Promise<{ tab?: string; period?: string; saved?: string; error?: string; from?: string; to?: string; date?: string; payment?: string }> }) {
   const studio = await currentBusiness()
   if (!studio) redirect('/login')
   const params = await searchParams
   const expired = subscriptionState(studio.subscription?.currentPeriodEnd) === 'expired'
-  const tab = expired ? tabs[5] : tabs.find(([key]) => params.tab === key) ?? tabs[0]
+  const selectedTab = params.tab === 'subscription' ? 'billing' : params.tab
+  const tab = expired ? tabs[tabs.length - 1] : tabs.find(([key]) => selectedTab === key) ?? tabs[0]
 
   return <div className="frame owner-shell">
     <header className="site-header">
       <Link href="/owner" className="brand"><span className="brand-mark"><CarFront size={21} aria-hidden="true" /></span>{studio.name}</Link>
       <div className="row">
-        <Link className="header-link" href={'/b/' + studio.slug}><ExternalLink size={17} aria-hidden="true" /><span>{t.publicPage}</span></Link>
+        <Link className="header-link" href={'/studio/' + studio.slug}><ExternalLink size={17} aria-hidden="true" /><span>{t.publicPage}</span></Link>
         <form action={logout}><Button type="submit" variant="quiet"><LogOut size={18} aria-hidden="true" />{ru.logout}</Button></form>
       </div>
     </header>
     <div className="owner-layout">
       <nav className="owner-nav" aria-label={t.title}>
-        {(expired ? [tabs[5]] : tabs).map(([key, title, Icon]) => <Link key={key} href={'/owner?tab=' + key} aria-current={tab[0] === key ? 'page' : undefined}>
+        {(expired ? [tabs[tabs.length - 1]] : tabs).map(([key, title, Icon]) => <Link key={key} href={'/owner?tab=' + key} aria-current={tab[0] === key ? 'page' : undefined}>
           <Icon size={20} aria-hidden="true" />{title}
         </Link>)}
       </nav>
@@ -240,13 +292,14 @@ export default async function Owner({ searchParams }: { searchParams: Promise<{ 
         {params.error && <p className="error" role="alert">{message(params.error)}</p>}
         {params.saved && <p className="notice" role="status">{t.saved}</p>}
         {tab[0] === 'overview' && <Overview studio={studio} period={params.period === '30' ? 30 : 7} />}
-        {tab[0] === 'bookings' && <Bookings studio={studio} from={params.from} to={params.to} />}
+        {tab[0] === 'bookings' && <Bookings studio={studio} date={params.date ?? params.from} />}
+        {tab[0] === 'pending' && <PendingBookings studio={studio}/> }
         {tab[0] === 'services' && <div className="owner-stack"><ServiceForm />{(await db.service.findMany({
           where: { businessId: studio.id }, orderBy: { createdAt: 'asc' },
         })).map((item) => <ServiceForm key={item.id} item={item} />)}</div>}
         {tab[0] === 'schedule' && <Schedule studio={studio} />}
         {tab[0] === 'profile' && <Profile studio={studio} />}
-        {tab[0] === 'subscription' && <Subscription studio={studio} />}
+        {tab[0] === 'billing' && <Billing studio={studio} payment={params.payment}/>}
       </main>
     </div>
   </div>
