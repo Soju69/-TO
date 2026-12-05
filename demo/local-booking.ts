@@ -6,7 +6,7 @@ import { studio } from './studio'
 import { theme } from '../theme.config'
 
 export type VisitStatus = 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'DONE'
-type Visit = { status?: VisitStatus; access: string; serviceId: string; startsAt: string; endsAt: string; expiresAt?: number }
+export type Visit = { status?: VisitStatus; access: string; serviceId: string; startsAt: string; endsAt: string; expiresAt?: number }
 type Input = { serviceId?: string; startsAt?: string; date?: string; hold?: string; access?: string; question?: string }
 
 const key = 'studio-pages-demo:visits'

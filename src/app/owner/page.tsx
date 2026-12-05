@@ -8,7 +8,8 @@ import { Button, Card, Field, Input } from '@/components/ui/control'
 import { currentBusiness } from '@/lib/security'
 import { db } from '@/lib/db'
 import { dateLabel, message, price, ru } from '@/lib/ru'
-import { renewalDetails, subscriptionState } from '@/lib/subscription'
+import { OwnerBilling } from '@/components/owner-billing'
+import { subscriptionState } from '@/lib/subscription'
 import { billingAmount, billingEnabled, billingPeriodDays } from '@/lib/payments'
 import { day } from '@/lib/validation'
 import { emailEnabled, telegramName } from '@/lib/telegram'
@@ -222,46 +223,15 @@ async function Profile({ studio }: { studio: Studio }) {
   </div>
 }
 
-const dayWord = (count:number) => ({one:'день',few:'дня',many:'дней',other:'дня',zero:'дней',two:'дня'})[new Intl.PluralRules('ru').select(count)]
-
 async function Billing({studio, payment}: {studio:Studio; payment?:string}) {
   const payments = await db.payment.findMany({where:{businessId:studio.id},orderBy:{createdAt:'desc'},take:30})
-  const end = studio.subscription?.currentPeriodEnd
-  const {state,remaining,graceEnd} = renewalDetails(end)
-  const amount = billingAmount()
-  const period = billingPeriodDays()
-  const active = state === 'active'
-  return <div className="owner-stack">
-    {payment === 'return' && <p className="notice" role="status">Статус подписки обновляется после подтверждения платежа. Результат появится в истории.</p>}
-    {payment === 'failed' && <p className="notice" role="status">Страница оплаты закрыта без подтверждения. Проверьте историю платежей перед повторной попыткой.</p>}
-    <Card className="owner-card billing-hero">
-      <span className="billing-status" data-state={state}>{t.subscriptionState[state]}</span>
-      <h2>{active ? 'До продления' : state === 'grace' ? 'Пора продлить подписку' : 'Подписка закончилась'}</h2>
-      {active && <p className="billing-count"><strong>{remaining}</strong> {dayWord(remaining)}</p>}
-      {end && <p className="muted">{active ? 'Подписка действует до' : 'Оплаченный период закончился'} <time dateTime={end.toISOString()}>{dateLabel(end,studio.timezone)}</time></p>}
-      {graceEnd && <p>Запись доступна до <time dateTime={graceEnd.toISOString()}>{dateLabel(graceEnd,studio.timezone)}</time>.</p>}
-    </Card>
-    <Card className="owner-card billing-plan">
-      <div>
-        <h2>Продление подписки</h2>
-        <p className="muted">Страница студии, онлайн-запись и кабинет для управления визитами.</p>
-        <p className="billing-price"><strong>{amount ? price(amount) : 'Тариф уточняется'}</strong>
-          {amount > 0 && <span> за {period} {dayWord(period)}</span>}</p>
-        <p className="muted">{active ? 'После оплаты новый период добавится к текущему.' : 'Новый период начнётся после подтверждения оплаты.'}</p>
-      </div>
-      {billingEnabled() ? <Action operation="payment" className="billing-actions">
-        <Button type="submit" name="method" value="sbp">{t.sbp}</Button>
-        <Button type="submit" variant="outline" name="method" value="card">{t.card}</Button>
-        <p className="muted">Оплата проходит на защищённой странице Platega.</p>
-      </Action> : <p className="notice">Оплата станет доступна после подключения платёжной системы.</p>}
-    </Card>
-    <Card className="owner-card"><h2>{t.paymentHistory}</h2>
-      {payments.length ? <ul className="record-list billing-history">{payments.map(item => <li key={item.id}>
-        <time dateTime={item.createdAt.toISOString()}>{dateLabel(item.createdAt,studio.timezone)}</time>
-        <span>{t.paymentStatus[item.status]}</span><strong>{price(item.amountRub)}</strong>
-      </li>)}</ul> : <p className="muted">{t.noPayments}</p>}
-    </Card>
-  </div>
+  return <OwnerBilling end={studio.subscription?.currentPeriodEnd} timezone={studio.timezone}
+    amount={billingAmount()} period={billingPeriodDays()} payments={payments} payment={payment}
+    checkout={billingEnabled() ? <Action operation="payment" className="billing-actions">
+      <Button type="submit" name="method" value="sbp">{t.sbp}</Button>
+      <Button type="submit" variant="outline" name="method" value="card">{t.card}</Button>
+      <p className="muted">Оплата проходит на защищённой странице Platega.</p>
+    </Action> : undefined}/>
 }
 
 export default async function Owner({ searchParams }: { searchParams: Promise<{ tab?: string; period?: string; saved?: string; error?: string; from?: string; to?: string; date?: string; payment?: string }> }) {

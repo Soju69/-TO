@@ -1,12 +1,11 @@
-import Link from 'next/link'
 import { Aperture } from 'lucide-react'
 import type { ReactNode } from 'react'
 
-export function AuthLayout({children}: {children: ReactNode}) {
+export function AuthLayout({children, home = "/"}: {children: ReactNode; home?: string}) {
   return <main className="auth-screen">
     <div className="auth-frame">
       <div className="auth-panel">
-        <Link href="/" className="auth-brand"><Aperture size={32} strokeWidth={1.4} aria-hidden="true"/> Контур</Link>
+        <a href={home} className="auth-brand"><Aperture size={32} strokeWidth={1.4} aria-hidden="true"/> Контур</a>
         {children}
       </div>
       <svg className="auth-art" viewBox="0 0 640 680" preserveAspectRatio="xMidYMid slice" aria-hidden="true">

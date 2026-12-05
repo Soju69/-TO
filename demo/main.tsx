@@ -6,7 +6,7 @@ import '../src/app/globals.css'
 import './product/fonts.css'
 import './product/theme.css'
 
-const OwnerPreview = lazy(() => import('./legacy').then(module => ({ default: module.OwnerPreview })))
+const OwnerPreview = lazy(() => import('./owner-preview'))
 const ClassicPreview = lazy(() => import('./legacy').then(module => ({ default: module.ClassicPreview })))
 const view = new URLSearchParams(location.search)
 const root = document.getElementById('root')!
