@@ -33,7 +33,7 @@ export async function save(form: FormData) {
   if (!studio) redirect('/login')
   const businessId = studio.id
   const operation = text(form, 'operation')
-  const tab = ({ payment: 'subscription', service: 'services', archive: 'services', hours: 'schedule',
+  const tab = ({ payment: 'billing', service: 'services', archive: 'services', hours: 'schedule',
     exception: 'schedule', removeDay: 'schedule', status: 'bookings', decision: 'pending', anonymize: 'bookings',
     upload: 'profile', removeMedia: 'profile', profile: 'profile', telegram: 'profile', disconnectTelegram: 'profile', email: 'profile' } as Record<string, string>)[operation] ?? 'overview'
   const date = day.safeParse(text(form,'date'))

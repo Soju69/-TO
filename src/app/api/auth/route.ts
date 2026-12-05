@@ -4,12 +4,13 @@ import { db } from '@/lib/db'
 import { AppError, errorResponse, readJson } from '@/lib/http'
 import { appOrigin, equal, hash, limited, passwordHash, sameOrigin, signIn, signOut, token } from '@/lib/security'
 import { emailTransport } from '@/lib/telegram'
+import { testLoginEnabled, testOwnerEmail } from '@/lib/test-login'
 import { secretToken } from '@/lib/validation'
 
 const email = z.email().max(254).transform(value => value.toLowerCase())
 const password = z.string().min(10).max(128)
 const schema = z.discriminatedUnion('action', [
-  z.object({action:z.literal('login'),email,password}),
+  z.object({action:z.literal('login'),email:z.string().trim().max(254).toLowerCase(),password:z.string().min(1).max(128)}),
   z.object({action:z.literal('forgot'),email}),
   z.object({action:z.literal('reset'),token:secretToken,password}),
 ])
@@ -57,8 +58,11 @@ export async function POST(request: Request) {
         await tx.session.deleteMany({where:{ownerId:reset.ownerId}})
       })
     } else {
-      if (await limited(request,'auth-email',6,data.email)) throw new AppError('rate',429)
-      const owner = await db.owner.findUnique({where:{email:data.email}})
+      const testOwner = data.email === 'admin' && testLoginEnabled()
+      const address = testOwner ? testOwnerEmail : email.safeParse(data.email).data
+      if (!address || !testOwner && (address === testOwnerEmail || !password.safeParse(data.password).success)) throw new AppError('credentials',401)
+      if (await limited(request,'auth-email',6,address)) throw new AppError('rate',429)
+      const owner = await db.owner.findUnique({where:{email:address}})
       const expected = owner?.passwordHash ?? '00000000000000000000000000000000:invalid'
       const actual = await passwordHash(data.password,expected.split(':')[0])
       if (!equal(actual,expected) || !owner) throw new AppError('credentials',401)

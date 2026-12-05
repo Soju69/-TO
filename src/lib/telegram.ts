@@ -67,7 +67,7 @@ export async function remindRenewals(now: Date) {
     } } },
     orderBy: { currentPeriodEnd: 'asc' },
   })
-  const link = new URL('/owner?tab=subscription', appOrigin()).href
+  const link = new URL('/owner?tab=billing', appOrigin()).href
   const text = 'Срок подписки студии скоро закончится. Продлить подписку можно в кабинете. ' + link
   let sent = 0
   for (const item of pending) {
