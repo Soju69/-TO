@@ -28,6 +28,10 @@ export const theme = {
   fonts: { heading: '"Manrope Variable", Arial, sans-serif', body: '"Onest Variable", Arial, sans-serif' },
   radius: 20,
   isDemo: true,
+  studioSlug: 'pages-demo',
+  assetBase: '',
+  liveHeroUrl: '',
+  liveHours: null as {weekday:number; opens:string; closes:string}[] | null,
   bookingEndpoint: '', // Production appointment service supporting the StudioRequest contract.
   metrikaId: 0,
   sections: { comparison: false, calculator: false, process: true, portfolio: false, reviews: false, guarantees: false, faq: false, consultation: true, booking: true, map: true },

@@ -34,9 +34,11 @@ export async function save(form: FormData) {
   const businessId = studio.id
   const operation = text(form, 'operation')
   const tab = ({ payment: 'subscription', service: 'services', archive: 'services', hours: 'schedule',
-    exception: 'schedule', removeDay: 'schedule', status: 'bookings', anonymize: 'bookings',
+    exception: 'schedule', removeDay: 'schedule', status: 'bookings', decision: 'pending', anonymize: 'bookings',
     upload: 'profile', removeMedia: 'profile', profile: 'profile', telegram: 'profile', disconnectTelegram: 'profile', email: 'profile' } as Record<string, string>)[operation] ?? 'overview'
-  let destination = '/owner?tab=' + tab
+  const date = day.safeParse(text(form,'date'))
+  const target = '/owner?tab=' + tab + (tab === 'bookings' && date.success ? '&date=' + date.data : '')
+  let destination = target
   try {
     if (await limited(new Request('http://localhost', { headers: await headers() }), 'owner-action', 35, businessId)) throw new AppError('rate', 429)
     if (operation === 'payment') {
@@ -140,11 +142,16 @@ export async function save(form: FormData) {
             await audit('hours.exception')
             break
           }
+          case 'decision':
           case 'status':
           case 'anonymize': {
             const bookingId = parse(id, object)
             const where = { id: bookingId, businessId, status: { not: 'HELD' as const } }
-            if (operation === 'status') {
+            if (operation === 'decision') {
+              const status = parse(z.enum(['CONFIRMED','CANCELLED']),text(form,'status'))
+              const changed = await tx.booking.updateMany({where:{id:bookingId,businessId,status:'PENDING'},data:{status}})
+              if (!changed.count) throw new AppError('notFound',404)
+            } else if (operation === 'status') {
               const status = parse(z.enum(['CONFIRMED', 'CANCELLED', 'DONE', 'PENDING']), text(form, 'status'))
               await tx.booking.updateMany({ where, data: { status } })
             } else await tx.booking.updateMany({ where, data: { clientName: null, clientPhone: null, consentAt: null } })
@@ -180,7 +187,7 @@ export async function save(form: FormData) {
       destination += '&saved=1'
     }
   } catch (error) {
-    destination = '/owner?tab=' + tab + '&error=' + (error instanceof AppError ? error.code : 'unavailable')
+    destination = target + '&error=' + (error instanceof AppError ? error.code : 'unavailable')
   }
   redirect(destination)
 }

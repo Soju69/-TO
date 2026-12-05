@@ -1,9 +1,10 @@
+import { theme } from '../../theme.config'
 import fallback from '../../public/demo-service-photos.webp?url'
 const assets = import.meta.glob<string>('../../public/detailing/*.webp', { eager: true, query: '?url', import: 'default' })
 
 export function assetPath(url: string) {
   const builtPath = url.lastIndexOf('/assets/')
-  return builtPath < 0 ? url : '.' + url.slice(builtPath)
+  return builtPath < 0 ? url : (theme.assetBase || '.') + url.slice(builtPath)
 }
 
 export function imageUrl(id: string, small = false) {

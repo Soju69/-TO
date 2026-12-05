@@ -127,10 +127,12 @@ function Footer() {
       </div>
       <div className="p-footer-hours">
         <h2>Часы работы</h2>
-        <dl><div><dt>Будни</dt><dd>{weekdays.opens}–{weekdays.closes}</dd></div>
-          <div><dt>Выходные</dt><dd>{weekends.opens}–{weekends.closes}</dd></div></dl>
+        <dl>{theme.liveHours ? theme.liveHours.map(item => <div key={item.weekday}>
+          <dt>{['Понедельник','Вторник','Среда','Четверг','Пятница','Суббота','Воскресенье'][item.weekday - 1]}</dt>
+          <dd>{item.opens}–{item.closes}</dd></div>) : <><div><dt>Будни</dt><dd>{weekdays.opens}–{weekdays.closes}</dd></div>
+          <div><dt>Выходные</dt><dd>{weekends.opens}–{weekends.closes}</dd></div></>}</dl>
         <div className="p-footer-links">
-          {theme.isDemo && <a href="?cabinet">Демо кабинета</a>}
+          {theme.isDemo ? <a href="?cabinet">Демо кабинета</a> : <a href="/login">Кабинет</a>}
           {theme.copy.privacyUrl && <a href={theme.copy.privacyUrl}>{theme.copy.privacy}</a>}
           {theme.metrikaId > 0 && !consent && <Button variant="ghost" onClick={() => {enableAnalytics();setConsent(analyticsEnabled())}}>Разрешить аналитику</Button>}
         </div>
@@ -221,7 +223,7 @@ export default function Landing() {
         <div className="p-hero-inner">
           <div className="p-hero-studio" aria-hidden="true"/>
           <div className="p-hero-photo">
-            <img className="p-hero-image" src={assetPath(car)} srcSet={assetPath(smallCar) + ' 740w, ' + assetPath(car) + ' 1330w'} sizes="(max-width: 760px) 100vw, 950px"
+            <img className="p-hero-image" src={theme.liveHeroUrl || assetPath(car)} srcSet={theme.liveHeroUrl ? undefined : assetPath(smallCar) + ' 740w, ' + assetPath(car) + ' 1330w'} sizes="(max-width: 760px) 100vw, 950px"
               width={1330} height={1182} fetchPriority="high" alt={studio.hero.imageAlt}/>
           </div>
           <div className="p-hero-aurora" aria-hidden="true">

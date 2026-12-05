@@ -18,6 +18,7 @@ export async function POST(request: Request) {
     }),
     db.booking.deleteMany({ where: { status: 'HELD', holdExpiresAt: { lte: now } } }),
     db.rateLimit.deleteMany({ where: { expiresAt: { lte: now } } }),
+    db.passwordReset.deleteMany({ where: { expiresAt: { lte: now } } }),
     db.session.deleteMany({ where: { expiresAt: { lte: now } } }),
   ])
   const reminders = await remindRenewals(now)

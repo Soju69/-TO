@@ -3,8 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
-    "build": "prisma generate && next build",
+    "dev": "node scripts/prepare-studio.mjs && next dev",
+    "build": "node scripts/prepare-studio.mjs && prisma generate && next build",
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "prisma generate && tsc --noEmit",
@@ -14,7 +14,8 @@
     "db:seed": "node --env-file-if-exists=.env prisma/seed.mjs",
     "build:pages": "node demo/build.mjs",
     "prepare:pages": "node demo/update-pages.mjs",
-    "test:e2e:pages": "playwright test -c playwright.pages.config.ts"
+    "test:e2e:pages": "playwright test -c playwright.pages.config.ts",
+    "owner:provision": "node --env-file-if-exists=.env scripts/provision-owner.mjs"
   },
   "engines": {
     "node": ">=22"

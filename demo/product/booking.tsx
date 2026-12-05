@@ -22,7 +22,7 @@ const schema = z.object({
 type Contacts = z.infer<typeof schema>
 type Slot = { startsAt: string; label: string }
 type SlotState = { key: string; data?: Slot[]; error?: string }
-type VisitResult = { access: string; startsAt: string; status: string }
+type VisitResult = { access: string; startsAt: string; status: string; carClass?: string; priceRub?: number }
 type Success = { start: string; service: string; minutes: number; access: string }
 const steps = ['Услуга', 'Дата и время', 'Контакты']
 const servicePages = Array.from({length:Math.ceil(services.length / 9)},(_,index) => services.slice(index * 9,index * 9 + 9))
@@ -136,7 +136,7 @@ export default function Booking({ selection, onSelection, suggestedTime, onBooke
       const visit = await request<VisitResult>('booking', {serviceId: service.id, startsAt: slot, classId: selection.classId, ...data})
       setSuccess({ start: visit.startsAt, service: service.name, minutes: service.durationMin, access: visit.access })
       onBooked({access:visit.access,startsAt:visit.startsAt, status:visit.status, service:service.name,
-        carClass:classes.find(item => item.id === selection.classId)?.name,priceRub:amount ?? undefined})
+        carClass:visit.carClass ?? classes.find(item => item.id === selection.classId)?.name,priceRub:visit.priceRub ?? amount ?? undefined})
       form.reset()
       goal('booking_success')
     } catch (reason) {
@@ -193,12 +193,12 @@ export default function Booking({ selection, onSelection, suggestedTime, onBooke
         </div>}
         {step === 2 && <form id={formId} className="p-contact-form" noValidate onSubmit={submit}>
           <div className="p-contact-fields">
-            <label className="p-field"><span>Имя</span><input autoComplete="name" placeholder="Как к вам обращаться" maxLength={100}
+            <label className="p-field"><span id={uid + '-name-label'}>Имя</span><input aria-labelledby={uid + '-name-label'} autoComplete="name" placeholder="Как к вам обращаться" maxLength={100}
               aria-invalid={Boolean(form.formState.errors.name)} aria-describedby={form.formState.errors.name ? errors.name : undefined} {...form.register('name')} />
               {form.formState.errors.name && <span id={errors.name} className="p-error">{form.formState.errors.name.message}</span>}
             </label>
-            <Controller control={form.control} name="phone" render={({field, fieldState}) => <label className="p-field"><span>Телефон</span>
-              <input {...field} type="tel" inputMode="tel" autoComplete="tel" placeholder="+7 999 123-45-67" aria-invalid={Boolean(fieldState.error)}
+            <Controller control={form.control} name="phone" render={({field, fieldState}) => <label className="p-field"><span id={uid + '-phone-label'}>Телефон</span>
+              <input {...field} aria-labelledby={uid + '-phone-label'} type="tel" inputMode="tel" autoComplete="tel" placeholder="+7 999 123-45-67" aria-invalid={Boolean(fieldState.error)}
                 aria-describedby={fieldState.error ? errors.phone : undefined} onChange={event => field.onChange(phoneMask(event.target.value))} />
               {fieldState.error && <span id={errors.phone} className="p-error">{fieldState.error.message}</span>}
             </label>} />
@@ -215,8 +215,8 @@ export default function Booking({ selection, onSelection, suggestedTime, onBooke
           <div className="p-button-group">
             {step > 0 && <Button variant="ghost" disabled={form.formState.isSubmitting} onClick={() => go(step - 1)}><ChevronLeft size={18}/>Назад</Button>}
             {step < 2
-              ? <MetalAction disabled={step === 0 ? !service : !slot || !result?.data?.some(item => item.startsAt === slot)} onClick={() => go(step + 1)}>Продолжить</MetalAction>
-              : <MetalAction type="submit" form={formId} disabled={!online || form.formState.isSubmitting}>
+              ? <MetalAction key="continue" disabled={step === 0 ? !service : !slot || !result?.data?.some(item => item.startsAt === slot)} onClick={() => go(step + 1)}>Продолжить</MetalAction>
+              : <MetalAction key="submit" type="submit" form={formId} disabled={!online || form.formState.isSubmitting}>
                 {form.formState.isSubmitting ? 'Отправляем…' : error ? 'Повторить отправку' : 'Подтвердить запись'}
               </MetalAction>}
           </div>

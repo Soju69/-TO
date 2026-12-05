@@ -1,4 +1,4 @@
-import{$ as e,Q as t,w as n}from"./index-DCS65Pfd.js";var r=e(t()),i=n(),a=5,o=3,s=2.4,c=`#version 300 es
+import{a as e,i as t,n}from"./index-BxjEAP_K.js";var r=e(t()),i=n(),a=5,o=3,s=2.4,c=`#version 300 es
 in vec2 aPosition;
 void main() {
   gl_Position = vec4(aPosition, 0.0, 1.0);

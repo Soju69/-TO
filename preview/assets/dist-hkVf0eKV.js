@@ -1,4 +1,4 @@
-import{$ as e,Q as t,w as n}from"./index-DCS65Pfd.js";var r=`#version 300 es
+import{a as e,i as t,n}from"./index-BxjEAP_K.js";var r=`#version 300 es
 precision mediump float;
 
 layout(location = 0) in vec4 a_position;

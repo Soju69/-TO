@@ -1,15 +1,13 @@
-import Link from 'next/link'
-import { CarFront } from 'lucide-react'
 import { redirect } from 'next/navigation'
 import { AuthForm } from '@/components/auth-form'
-import { Card } from '@/components/ui/control'
+import { AuthLayout } from '@/components/auth-layout'
 import { currentBusiness } from '@/lib/security'
-import { ru } from '@/lib/ru'
 
-export default async function Login() {
+export default async function Login({searchParams}: {searchParams: Promise<{changed?: string; forgot?: string}>}) {
   if (await currentBusiness()) redirect('/owner')
-  return <main className="auth-shell frame">
-    <Link href="/" className="brand"><span className="brand-mark"><CarFront size={21} aria-hidden="true" /></span>{ru.brand}</Link>
-    <Card className="auth-card"><AuthForm /></Card>
-  </main>
+  const params = await searchParams
+  return <AuthLayout>
+    {params.changed === '1' && <p className="notice" role="status">Пароль обновлён. Войдите с новым паролем.</p>}
+    <AuthForm recovery={params.forgot === '1'}/>
+  </AuthLayout>
 }

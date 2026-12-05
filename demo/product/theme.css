@@ -283,6 +283,8 @@ body:has(.p-site) { background:var(--p-bg); }
 }
 @media (max-width:760px) {
   .p-hero-inner { min-height:clamp(29rem,78vw,34rem); }
+  .p-hero-photo { bottom:clamp(64px,18vw,112px); }
+  .p-hero-aurora { opacity:.62; }
   .p-dock { bottom:calc(6px + env(safe-area-inset-bottom)); }
   .p-process li { min-height:195px; }
   .p-process li:nth-child(4n + 1) { grid-column:span 12;min-height:240px; }

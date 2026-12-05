@@ -5,7 +5,7 @@ import { MorphIcon } from 'morphicons/react'
 import { theme } from '../../theme.config'
 import { Badge, money } from './ui'
 
-const tokenKey = 'studio-record:pages-demo'
+const tokenKey = 'studio-record:' + theme.studioSlug
 const historyKey = tokenKey + ':summary'
 const statuses: Record<string, string> = { PENDING:'В обработке',CONFIRMED:'Подтверждена',CANCELLED:'Отменена',DONE:'Завершена' }
 
@@ -80,7 +80,7 @@ export function VisitCard({ visit }: {visit: VisitSummary}) {
       <p className="p-visit-time"><CalendarDays size={17} aria-hidden="true"/><time dateTime={visit.startsAt}>{date.format(new Date(visit.startsAt))}</time></p>
       <p><MapPin size={17} aria-hidden="true"/>{theme.content.studio.contacts.address}</p>
       {confirmed && <p className="p-visit-service">{visit.service}</p>}
-      {visit.priceRub !== undefined && <p>Стоимость от {money(visit.priceRub)}</p>}
+      {typeof visit.priceRub === 'number' && <p>Стоимость от {money(visit.priceRub)}</p>}
       {visit.carClass && !confirmed && <p>{visit.carClass}</p>}
     </div>
   </article>

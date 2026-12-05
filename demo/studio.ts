@@ -4,7 +4,7 @@ const { studio: data, services } = theme.content
 
 export const studio = {
   ...data,
-  slug: 'pages-demo',
+  slug: theme.studioSlug,
   demo: theme.isDemo,
   description: data.hero.description,
   address: data.contacts.address,
