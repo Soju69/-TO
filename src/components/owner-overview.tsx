@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { CalendarDays, CheckCheck, ChevronDown, Clock3, Gauge, ListChecks } from 'lucide-react'
+import { CalendarDays, ChartNoAxesCombined, ChevronDown, Clock3, ListChecks, Wallet } from 'lucide-react'
 import { Check, X } from 'lucide'
 import { MorphIcon } from 'morphicons/react'
 import { Button, Card } from './ui/control'
@@ -9,27 +9,26 @@ import { dateLabel, price, ru } from '@/lib/ru'
 
 export type OwnerVisit = {
   id:string; startsAt:string; service:string; status:'PENDING'|'CONFIRMED'|'CANCELLED'|'DONE';
-  name?:string|null; phone?:string|null; carClass?:string|null; priceRub?:number|null; boxNumber?:number;
+  description?:string; name?:string|null; phone?:string|null; carClass?:string|null; priceRub?:number|null; boxNumber?:number;
 }
 
-export function OwnerOverview({visits, today, timezone, boxes, decide}: {
-  visits:OwnerVisit[]; today:string[]; timezone:string; boxes:number; decide:(form:FormData) => void | Promise<void>;
+export function OwnerOverview({visits, today, timezone, projected, earned, decide}: {
+  visits:OwnerVisit[]; today:string[]; timezone:string; projected:number; earned:number; decide:(form:FormData) => void | Promise<void>;
 }) {
   const [filter,setFilter] = useState('all')
   const [expanded,setExpanded] = useState<string>()
   const pending = visits.filter(item => item.status === 'PENDING').length
   const days = visits.filter(item => today.includes(item.id))
-  const confirmedToday = days.filter(item => item.status === 'CONFIRMED' || item.status === 'DONE').length
-  const activeBoxes = new Set(days.flatMap(item => item.status === 'CANCELLED' || !item.boxNumber ? [] : [item.boxNumber])).size
   const stats = [
-    ['Записи сегодня',days.length,CalendarDays], ['Ждут подтверждения',pending,Clock3],
-    ['Подтверждены сегодня',confirmedToday,CheckCheck], ['Боксы с записями сегодня',activeBoxes + ' / ' + boxes,Gauge],
+    ['Записи сегодня',days.length,CalendarDays,''], ['Ждут подтверждения',pending,Clock3,''],
+    ['Ожидаемый доход',price(projected),ChartNoAxesCombined,'По предстоящим записям'],
+    ['Доход за месяц',price(earned),Wallet,'По завершённым визитам'],
   ] as const
   const filters = [['all','Все'],['PENDING','Ожидают'],['CONFIRMED','Подтверждены']] as const
   const displayed = visits.filter(item => filter === 'all' || item.status === filter)
   return <>
-    <div className="owner-overview-widgets">{stats.map(([label,value,Icon]) => <Card className="overview-widget" key={label}>
-      <Icon aria-hidden="true" size={22}/><strong>{value}</strong><span>{label}</span>
+    <div className="owner-overview-widgets">{stats.map(([label,value,Icon,hint]) => <Card className="overview-widget" key={label}>
+      <Icon aria-hidden="true" size={22}/><strong>{value}</strong><span>{label}</span>{hint && <small>{hint}</small>}
     </Card>)}</div>
     <div className="owner-overview-heading"><h2><ListChecks size={20} aria-hidden="true"/> Записи</h2>
       <div className="owner-filter" role="group" aria-label="Статус записей">{filters.map(([key,label]) =>

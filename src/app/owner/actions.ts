@@ -10,7 +10,7 @@ import { AppError } from '@/lib/http'
 import { day, hour, id, phone, zone } from '@/lib/validation'
 import { subscriptionState } from '@/lib/subscription'
 import { boxForBooking, lockBusiness } from '@/lib/bookings'
-import { beginPayment } from '@/lib/payments'
+import { beginPayment, billingPlanIds } from '@/lib/payments'
 import { emailEnabled, telegramName } from '@/lib/telegram'
 
 const text = (form: FormData, key: string) => {
@@ -34,7 +34,7 @@ export async function save(form: FormData) {
   const businessId = studio.id
   const operation = text(form, 'operation')
   const tab = ({ payment: 'billing', service: 'services', archive: 'services', hours: 'schedule',
-    exception: 'schedule', removeDay: 'schedule', status: 'bookings', decision: 'pending', anonymize: 'bookings',
+    exception: 'schedule', removeDay: 'schedule', status: 'bookings', deleteBooking: 'bookings', decision: 'pending', anonymize: 'bookings',
     boxes: 'profile', upload: 'profile', removeMedia: 'profile', profile: 'profile', telegram: 'profile', disconnectTelegram: 'profile', email: 'profile' } as Record<string, string>)[operation] ?? 'overview'
   const date = day.safeParse(text(form,'date'))
   const target = '/owner?tab=' + (operation === 'decision' && text(form,'fromOverview') === '1' ? 'overview' : tab) + (tab === 'bookings' && date.success ? '&date=' + date.data : '')
@@ -42,7 +42,8 @@ export async function save(form: FormData) {
   try {
     if (await limited(new Request('http://localhost', { headers: await headers() }), 'owner-action', 35, businessId)) throw new AppError('rate', 429)
     if (operation === 'payment') {
-      destination = await beginPayment(businessId, parse(z.enum(['sbp', 'card']), text(form, 'method')))
+      const plan = parse(z.enum(billingPlanIds), text(form,'plan') || 'standard')
+      destination = await beginPayment(businessId, parse(z.enum(['sbp', 'card']), text(form, 'method')),undefined,plan)
     } else if (operation === 'telegram') {
       const name = telegramName()
       if (!name || subscriptionState(studio.subscription?.currentPeriodEnd) === 'expired') throw new AppError('unavailable')
@@ -156,6 +157,7 @@ export async function save(form: FormData) {
           }
           case 'decision':
           case 'status':
+          case 'deleteBooking':
           case 'anonymize': {
             const bookingId = parse(id, object)
             const where = { id: bookingId, businessId, status: { not: 'HELD' as const } }
@@ -173,6 +175,9 @@ export async function save(form: FormData) {
                 boxNumber = await boxForBooking(tx,current,item.service,item.startsAt,item.endsAt,{id:{not:item.id}})
               }
               await tx.booking.update({where:{id:item.id},data:{status,boxNumber}})
+            } else if (operation === 'deleteBooking') {
+              const deleted = await tx.booking.deleteMany({where})
+              if (!deleted.count) throw new AppError('notFound',404)
             } else await tx.booking.updateMany({ where, data: { clientName: null, clientPhone: null, consentAt: null } })
             await audit('booking.' + operation, bookingId)
             break

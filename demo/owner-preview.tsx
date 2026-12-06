@@ -3,6 +3,10 @@ import { CalendarDays, CarFront, ChevronLeft, ChevronRight, Clock3, CreditCard, 
 import { DateTime } from 'luxon'
 import { AuthFields } from '@/components/auth-fields'
 import { AuthLayout } from '@/components/auth-layout'
+import { OwnerDay } from '@/components/owner-day'
+import { OwnerNavigation } from '@/components/owner-navigation'
+import { CapacityFields, ProfileSummary } from '@/components/owner-profile'
+import { GlassSelect, serviceLimitOptions } from '@/components/ui/glass-select'
 import { OwnerBilling } from '@/components/owner-billing'
 import { DecisionButtons, OwnerOverview, type OwnerVisit } from '@/components/owner-overview'
 import { Button, Card, Field, Input } from '@/components/ui/control'
@@ -23,7 +27,6 @@ const tabs = [
   ['profile', t.profile, Settings2],
   ['billing', 'Биллинг', CreditCard],
 ] as const
-const statuses = ['PENDING', 'CONFIRMED', 'CANCELLED', 'DONE'] as const
 const nameOf = (id: string) => serviceNamed(id)?.name ?? (id === 'wash' ? 'Детейлинг-мойка' : 'Услуга')
 const statusOf = (visit: Visit) => visit.status ?? 'CONFIRMED'
 const href = (tab: string, date?: string | null) => '?cabinet&tab=' + tab + (date ? '&date=' + date : '')
@@ -57,10 +60,14 @@ function Cabinet({onLogout}: {onLogout: () => void}) {
   const pending = byTime.filter(item => statusOf(item) === 'PENDING')
   const visitDay = (item:Visit) => DateTime.fromISO(item.startsAt,{zone:studio.timezone})
   const byDay = byTime.filter(item => visitDay(item).hasSame(selected,'day'))
-  const overviewVisits: OwnerVisit[] = byTime.filter(item => visitDay(item) >= now.startOf('day') || statusOf(item) === 'PENDING')
-    .map(item => ({id:item.access,service:nameOf(item.serviceId),status:statusOf(item),startsAt:item.startsAt,
-      priceRub:item.priceRub,carClass:item.carClass,boxNumber:item.boxNumber ?? 1}))
+  const toVisit = (item:Visit):OwnerVisit => ({
+    id:item.access,service:nameOf(item.serviceId),description:serviceNamed(item.serviceId)?.description,status:statusOf(item),
+    startsAt:item.startsAt,priceRub:item.priceRub,carClass:item.carClass,boxNumber:item.boxNumber ?? 1,
+  })
+  const overviewVisits = byTime.filter(item => visitDay(item) >= now.startOf('day') || statusOf(item) === 'PENDING').map(toVisit)
   const today = byTime.filter(item => visitDay(item).hasSame(now,'day')).map(item => item.access)
+  const projected = byTime.reduce((total,item) => visitDay(item) >= now && ['PENDING','CONFIRMED'].includes(statusOf(item)) ? total + (item.priceRub ?? 0) : total,0)
+  const earned = byTime.reduce((total,item) => statusOf(item) === 'DONE' && visitDay(item).hasSame(now,'month') ? total + (item.priceRub ?? 0) : total,0)
   const subscriptionExpired = params.get('subscription') === 'expired'
 
   useEffect(() => {
@@ -97,8 +104,17 @@ function Cabinet({onLogout}: {onLogout: () => void}) {
     update(String(form.get('id')),form.get('status') === 'CONFIRMED' ? 'CONFIRMED' : 'CANCELLED')
   }
 
+  function saveDay(form: FormData) {
+    const access = String(form.get('id'))
+    if (form.get('operation') === 'deleteBooking') {
+      deleteVisit(access)
+      setBookings(records())
+    } else update(access,form.get('status') as VisitStatus)
+  }
+
   function saveBoxes(form: FormData) {
     const next = Number(form.get('boxCount'))
+    if (next !== 2 && next !== 3) return
     if (records().some(item => item.status !== 'CANCELLED' && (item.boxNumber ?? 1) > next && Date.parse(item.endsAt) > Date.now())) {
       setError('В третьем боксе ещё есть записи.')
       setSaved(false)
@@ -119,48 +135,42 @@ function Cabinet({onLogout}: {onLogout: () => void}) {
       </div>
     </header>
     <div className="owner-layout">
-      <nav className="owner-nav" aria-label={t.title}>
+      <OwnerNavigation label={t.title} active={tab}>
         {tabs.map(([key,label,Icon]) => <a key={key} href={href(key)} onClick={navigate} aria-current={tab === key ? 'page' : undefined}>
           <Icon size={20} aria-hidden="true"/>{label}
         </a>)}
-      </nav>
+      </OwnerNavigation>
       <main className="owner-content">
         <h1>{title}</h1>
         {error && <p className="error" role="alert">{error}</p>}
         {saved && <p className="notice" role="status">{t.saved}</p>}
-        {tab === 'overview' && <OwnerOverview visits={overviewVisits} today={today} timezone={studio.timezone} boxes={capacity} decide={decide}/>}
-        {tab === 'bookings' && <>
-          <div className="day-toolbar">
+        {tab === 'overview' && <OwnerOverview visits={overviewVisits} today={today} timezone={studio.timezone} projected={projected} earned={earned} decide={decide}/>}
+        {tab === 'bookings' && <OwnerDay timezone={studio.timezone} date={selected.toISODate()!}
+          isToday={selected.hasSame(now,'day')} visits={byDay.map(toVisit)} save={saveDay}
+          toolbar={<div className="day-toolbar">
             <a className="button button-outline" href={href(tab,selected.minus({days:1}).toISODate())} onClick={navigate} aria-label="Предыдущий день"><ChevronLeft size={20}/></a>
             <time dateTime={selected.toISODate()!}>{selected.setLocale('ru').toFormat('cccc, d MMMM')}</time>
             <a className="button button-outline" href={href(tab,selected.plus({days:1}).toISODate())} onClick={navigate} aria-label="Следующий день"><ChevronRight size={20}/></a>
-            {!selected.hasSame(now, 'day') && <a className="button button-quiet" href={href(tab)} onClick={navigate}>Сегодня</a>}
-          </div>
-          {byDay.length ? <div className="owner-stack">{byDay.map(item => <Card className="owner-card booking-row" key={item.access}>
-            <VisitHeading item={item}/>
-            <Field label="Статус записи"><select className="control" value={statusOf(item)} onChange={event => update(item.access,event.currentTarget.value as VisitStatus)}>
-              {statuses.map(status => <option key={status} value={status}>{ru.status[status]}</option>)}
-            </select></Field>
-            <div className="row"><Button variant="quiet" type="button" onClick={() => {deleteVisit(item.access); setBookings(records())}}>{ru.pages.remove}</Button></div>
-          </Card>)}</div> : <Card className="empty">На эту дату записей нет.</Card>}
-        </>}
+            {!selected.hasSame(now,'day') && <a className="button button-quiet" href={href(tab)} onClick={navigate}>Сегодня</a>}
+          </div>}/>}
         {tab === 'pending' && (pending.length ? <div className="owner-stack">{pending.map(item => <Card className="owner-card owner-pending-row" key={item.access}>
           <VisitHeading item={item}/>
           <form action={decide} className="row"><input type="hidden" name="id" value={item.access}/><DecisionButtons/></form>
         </Card>)}</div> : <Card className="empty">Нет записей, которые нужно подтвердить.</Card>)}
         {tab === 'services' && <div className="owner-stack">{studio.services.map(item => <CatalogEditor key={item.id} initial={serviceNamed(item.id) ?? item}/>)}</div>}
-        {tab === 'profile' && <>
-          <Card className="owner-card"><h2>{studio.name}</h2><p>{studio.address}</p><p>{studio.phone}</p><p>{t.timezone} · {studio.timezone}</p></Card>
-          <Card className="owner-card"><form className="form" action={saveBoxes}>
-            <Field label="Сколько боксов работает одновременно"><select className="control" name="boxCount" defaultValue={capacity}>
-              <option value="2">2 бокса</option><option value="3">3 бокса</option>
-            </select></Field><Button type="submit">{t.save}</Button>
+        {tab === 'profile' && <div className="owner-profile-grid">
+          <ProfileSummary name={studio.name} address={studio.address} timezone={studio.timezone}/>
+          <Card className="owner-card owner-profile-card owner-profile-capacity"><form className="form" action={saveBoxes}>
+            <CapacityFields count={capacity}/><Button type="submit">{t.save}</Button>
           </form></Card>
-        </>}
+          <Card className="owner-card owner-profile-card owner-profile-details"><h2>Контакты</h2>
+            <p>{studio.phone ? <a href={'tel:' + studio.phone}>{studio.phone}</a> : 'Телефон не указан'}</p>
+          </Card>
+        </div>}
         {tab === 'billing' && <OwnerBilling end={now.plus({hours:subscriptionExpired ? -96 : 336}).toJSDate()}
-          timezone={studio.timezone} amount={1990} period={30} graceDays={3}
+          timezone={studio.timezone} graceDays={3} plans={[{id:'fortnight',days:14,amount:1090},{id:'standard',days:30,amount:1990}]}
           payments={[{id:'sample-renewal',createdAt:now.minus({days:16}).toJSDate(),status:'PAID',amountRub:1990}]}
-          checkout={<p className="notice">Пример тарифа и платежа. Оплата доступна в рабочем кабинете.</p>}/>}
+          planNote="Пример цен и истории платежей. Оплата доступна в рабочем кабинете." />}
       </main>
     </div>
   </div>
@@ -201,9 +211,7 @@ function CatalogEditor({initial}: {initial: CatalogService}) {
       <Field label="Фото услуги"><Input name="file" type="file" accept="image/jpeg,image/png,image/webp"/></Field>
       <Field label={t.serviceDesc}><textarea className="control" name="description" rows={3} defaultValue={item.description} maxLength={700}/></Field>
       <Field label={t.price}><Input name="priceRub" type="number" defaultValue={item.priceRub} min={0} max={2_000_000} required/></Field>
-      <Field label="Лимит записей на услугу в день"><select className="control" name="dailyLimit" defaultValue={item.dailyLimit ?? ''}>
-        <option value="">По свободным боксам</option><option value="1">Одна запись</option><option value="2">До двух записей, с резервом бокса</option>
-      </select></Field>
+      <GlassSelect label="Лимит записей на услугу в день" name="dailyLimit" initial={String(item.dailyLimit ?? '')} options={serviceLimitOptions}/>
       {notice && <p className="notice" role="status">{notice}</p>}
       {error && <p className="error" role="alert">{error}</p>}
       <Button type="submit" disabled={pending}>{pending ? ru.sending : t.save}</Button>

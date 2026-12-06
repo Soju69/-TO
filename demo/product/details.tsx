@@ -1,8 +1,9 @@
+import { GlassSelect } from '@/components/ui/glass-select'
 import { useState, type CSSProperties } from 'react'
 import { BadgeCheck, MapPin, ShieldCheck, Star, ZoomIn } from 'lucide-react'
 import { StudioMap } from '@/components/studio-map'
 import { theme } from '../../theme.config'
-import { Accordion, Badge, Button, Card, Dialog, LinkButton, SectionHead, Select, classes, getEstimate, money, services, type Selection } from './ui'
+import { Accordion, Badge, Button, Card, Dialog, LinkButton, SectionHead, classes, getEstimate, money, services, type Selection } from './ui'
 import { Photo } from './media'
 import { VisitIllustration } from './visit-illustration'
 
@@ -44,12 +45,10 @@ export function Calculator({ onChoose }: {onChoose: (choice: Selection) => void}
     <Card>
       <SectionHead title={copy.calculator} id="calc-title" description={copy.calculatorDescription} />
       <div className="p-calc-inputs">
-        <Select label="Класс авто" value={choice.classId} onChange={event => setChoice({...choice,classId:event.target.value})}>
-          {classes.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-        </Select>
-        <Select label="Услуга" value={choice.serviceId} onChange={event => setChoice({...choice,serviceId:event.target.value})}>
-          {services.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
-        </Select>
+        <GlassSelect label="Класс авто" selected={choice.classId} options={classes.map(item => ({value:item.id,label:item.name}))}
+          onPick={classId => setChoice({...choice,classId})}/>
+        <GlassSelect label="Услуга" selected={choice.serviceId} options={services.map(item => ({value:item.id,label:item.name}))}
+          onPick={serviceId => setChoice({...choice,serviceId})}/>
       </div>
       <div className="p-calc-total"><output aria-live="polite">{amount === null ? '—' : 'от ' + money(amount)}</output>
         {sections.booking && <LinkButton href="#booking" onClick={() => onChoose(choice)}>{copy.book}</LinkButton>}

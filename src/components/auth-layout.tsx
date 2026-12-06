@@ -8,7 +8,7 @@ export function AuthLayout({children, home = "/"}: {children: ReactNode; home?: 
         <a href={home} className="auth-brand"><Aperture size={32} strokeWidth={1.4} aria-hidden="true"/> Контур</a>
         {children}
       </div>
-      <svg className="auth-art" viewBox="0 0 640 680" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <svg className="auth-art" viewBox="0 0 640 680" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
         <defs>
           <pattern id="auth-grain" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".65" fill="#c6d6c6"/></pattern>
           <linearGradient id="auth-depth" x2="0" y2="1"><stop stopColor="white"/><stop offset="1" stopColor="#747474"/></linearGradient>

@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ButtonHTMLAttributes, type ComponentProps, type ReactNode, type SelectHTMLAttributes } from 'react'
+import { useEffect, useRef, type ButtonHTMLAttributes, type ComponentProps, type ReactNode } from 'react'
 import { ArrowRight, ChevronDown, X } from 'lucide-react'
 import { LiquidMetalButton } from '@/components/ui/liquid-metal'
 import { theme } from '../../theme.config'
@@ -30,9 +30,6 @@ export function Badge({ children }: {children: ReactNode}) {
 }
 export function Card({ children, className = '' }: {children: ReactNode; className?: string}) {
   return <div className={'p-card ' + className}>{children}</div>
-}
-export function Select({ label, children, ...props }: SelectHTMLAttributes<HTMLSelectElement> & {label: string}) {
-  return <label className="p-field"><span>{label}</span><span className="p-select"><select {...props}>{children}</select><ChevronDown size={16} aria-hidden="true" /></span></label>
 }
 export function Accordion({ question, answer }: {question: string; answer: string}) {
   return <details className="p-accordion"><summary>{question}<ChevronDown size={18} aria-hidden="true" /></summary><p>{answer}</p></details>
