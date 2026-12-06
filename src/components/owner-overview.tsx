@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { DateTime } from 'luxon'
 import { CalendarDays, ChartNoAxesCombined, ChevronDown, Clock3, ListChecks, Wallet } from 'lucide-react'
 import { Check, X } from 'lucide'
 import { MorphIcon } from 'morphicons/react'
@@ -12,24 +13,48 @@ export type OwnerVisit = {
   description?:string; name?:string|null; phone?:string|null; carClass?:string|null; priceRub?:number|null; boxNumber?:number;
 }
 
-export function OwnerOverview({visits, today, timezone, projected, earned, decide}: {
-  visits:OwnerVisit[]; today:string[]; timezone:string; projected:number; earned:number; decide:(form:FormData) => void | Promise<void>;
+export function OwnerOverview({visits, date, timezone, projected, earned, decide}: {
+  visits:OwnerVisit[]; date:string; timezone:string; projected:number; earned:number; decide:(form:FormData) => void | Promise<void>;
 }) {
   const [filter,setFilter] = useState('all')
   const [expanded,setExpanded] = useState<string>()
   const pending = visits.filter(item => item.status === 'PENDING').length
-  const days = visits.filter(item => today.includes(item.id))
+  const days = Array.from({length:7},(_, index) => DateTime.fromISO(date,{zone:timezone}).plus({days:index}))
+  const counts = new Map(days.map(day => [day.toISODate(),0]))
+  for (const visit of visits) {
+    if (visit.status === 'CANCELLED') continue
+    const key = DateTime.fromISO(visit.startsAt,{zone:timezone}).toISODate()
+    if (counts.has(key)) counts.set(key,(counts.get(key) ?? 0) + 1)
+  }
+  const total = [...counts.values()].reduce((sum,value) => sum + value,0)
+  const scale = Math.max(1,...counts.values())
   const stats = [
-    ['Записи сегодня',days.length,CalendarDays,''], ['Ждут подтверждения',pending,Clock3,''],
+    ['Записи сегодня',counts.get(date) ?? 0,CalendarDays,''], ['Ждут подтверждения',pending,Clock3,''],
     ['Ожидаемый доход',price(projected),ChartNoAxesCombined,'По предстоящим записям'],
     ['Доход за месяц',price(earned),Wallet,'По завершённым визитам'],
   ] as const
   const filters = [['all','Все'],['PENDING','Ожидают'],['CONFIRMED','Подтверждены']] as const
   const displayed = visits.filter(item => filter === 'all' || item.status === filter)
   return <>
+    <div className="owner-dashboard-grid">
     <div className="owner-overview-widgets">{stats.map(([label,value,Icon,hint]) => <Card className="overview-widget" key={label}>
       <Icon aria-hidden="true" size={22}/><strong>{value}</strong><span>{label}</span>{hint && <small>{hint}</small>}
     </Card>)}</div>
+    <Card className="owner-volume">
+      <header><span className="owner-widget-icon"><CalendarDays size={20} aria-hidden="true"/></span>
+        <div><h2>Записи на неделю</h2><p>Ближайшие 7 дней</p></div><strong>{total}</strong>
+      </header>
+      <ul className="owner-volume-chart">{days.map(day => {
+        const value = counts.get(day.toISODate()) ?? 0
+        return <li key={day.toISODate()} data-today={day.toISODate() === date}>
+          <strong>{value}</strong><meter min={0} max={scale} value={value}
+            aria-label={day.setLocale('ru').toFormat('d MMMM, cccc')}/>
+          <time dateTime={day.toISODate()!}>{day.setLocale('ru').toFormat('ccc')}</time>
+        </li>
+      })}</ul>
+    </Card>
+    </div>
+    <div className="owner-log">
     <div className="owner-overview-heading"><h2><ListChecks size={20} aria-hidden="true"/> Записи</h2>
       <div className="owner-filter" role="group" aria-label="Статус записей">{filters.map(([key,label]) =>
         <Button type="button" variant="outline" aria-pressed={filter === key} key={key} onClick={() => setFilter(key)}>{label}</Button>)}</div>
@@ -58,6 +83,7 @@ export function OwnerOverview({visits, today, timezone, projected, earned, decid
           {item.priceRub != null && <div><dt>Стоимость</dt><dd>{price(item.priceRub)}</dd></div>}
         </dl>}
       </Card>)}</div> : <Card className="empty">Записей с этим статусом пока нет.</Card>}
+    </div>
   </>
 }
 

@@ -13,7 +13,7 @@ type BillingProps = {
   timezone: string
   plans: {id:string;days:number;amount:number;checkout?:ReactNode}[]
   graceDays?: number
-  payments: {id: string; createdAt: Date; status: keyof typeof t.paymentStatus; amountRub: number}[]
+  payments: {id: string; createdAt: Date; status: keyof typeof t.paymentStatus; amountRub: number; periodDays?: number}[]
   planNote?: string
   payment?: string
 }
@@ -49,10 +49,15 @@ export function OwnerBilling({end,timezone,plans,graceDays,payments,planNote,pay
         : 'Оплата станет доступна после подключения платёжной системы.'}</p>}
     </section>
     <Card className="owner-card billing-ledger"><h2><CreditCard size={19} aria-hidden="true"/> {t.paymentHistory}</h2>
-      {payments.length ? <ul className="billing-history">{payments.map(item => <li key={item.id}>
-        <time dateTime={item.createdAt.toISOString()}>{dateLabel(item.createdAt,timezone)}</time>
-        <span data-state={item.status}>{t.paymentStatus[item.status]}</span><strong>{price(item.amountRub)}</strong>
-      </li>)}</ul> : <p className="muted">{t.noPayments}</p>}
+      {payments.length ? <table className="owner-payment-table">
+        <thead><tr><th scope="col">Дата</th><th scope="col">Период</th><th scope="col">Статус</th><th scope="col">Сумма</th></tr></thead>
+        <tbody>{payments.map(item => <tr key={item.id}>
+          <td><time dateTime={item.createdAt.toISOString()}>{dateLabel(item.createdAt,timezone)}</time></td>
+          <td>{item.periodDays ? item.periodDays + ' ' + dayWord(item.periodDays) : '—'}</td>
+          <td><span className="owner-payment-status" data-state={item.status}>{t.paymentStatus[item.status]}</span></td>
+          <td><strong>{price(item.amountRub)}</strong></td>
+        </tr>)}</tbody>
+      </table> : <p className="muted">{t.noPayments}</p>}
     </Card>
   </div>
 }

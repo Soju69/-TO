@@ -3,17 +3,20 @@ import { CalendarDays, CarFront, ChevronLeft, ChevronRight, Clock3, CreditCard, 
 import { DateTime } from 'luxon'
 import { AuthFields } from '@/components/auth-fields'
 import { AuthLayout } from '@/components/auth-layout'
+import { OwnerWeek } from '@/components/owner-week'
+import { OwnerQueue } from '@/components/owner-queue'
+import { OwnerCatalogSummary } from '@/components/owner-catalog-summary'
 import { OwnerDay } from '@/components/owner-day'
 import { OwnerNavigation } from '@/components/owner-navigation'
-import { CapacityFields, ProfileSummary } from '@/components/owner-profile'
+import { CapacityFields, ProfileContacts, ProfileSummary } from '@/components/owner-profile'
 import { GlassSelect, serviceLimitOptions } from '@/components/ui/glass-select'
 import { OwnerBilling } from '@/components/owner-billing'
-import { DecisionButtons, OwnerOverview, type OwnerVisit } from '@/components/owner-overview'
+import { OwnerOverview, type OwnerVisit } from '@/components/owner-overview'
 import { Button, Card, Field, Input } from '@/components/ui/control'
-import { dateLabel, message, price, ru } from '@/lib/ru'
+import { message, ru } from '@/lib/ru'
 import { deleteVisit, localNow, records, setVisitStatus, type Visit, type VisitStatus } from './local-booking'
 import { boxCount, saveBoxCount, saveCatalogService, serviceNamed } from './owner-storage'
-import { Photo } from './product/media'
+import { imageUrl, Photo } from './product/media'
 import { studio } from './studio'
 import type { CatalogService } from '../theme.config'
 
@@ -65,7 +68,6 @@ function Cabinet({onLogout}: {onLogout: () => void}) {
     startsAt:item.startsAt,priceRub:item.priceRub,carClass:item.carClass,boxNumber:item.boxNumber ?? 1,
   })
   const overviewVisits = byTime.filter(item => visitDay(item) >= now.startOf('day') || statusOf(item) === 'PENDING').map(toVisit)
-  const today = byTime.filter(item => visitDay(item).hasSame(now,'day')).map(item => item.access)
   const projected = byTime.reduce((total,item) => visitDay(item) >= now && ['PENDING','CONFIRMED'].includes(statusOf(item)) ? total + (item.priceRub ?? 0) : total,0)
   const earned = byTime.reduce((total,item) => statusOf(item) === 'DONE' && visitDay(item).hasSame(now,'month') ? total + (item.priceRub ?? 0) : total,0)
   const subscriptionExpired = params.get('subscription') === 'expired'
@@ -144,42 +146,33 @@ function Cabinet({onLogout}: {onLogout: () => void}) {
         <h1>{title}</h1>
         {error && <p className="error" role="alert">{error}</p>}
         {saved && <p className="notice" role="status">{t.saved}</p>}
-        {tab === 'overview' && <OwnerOverview visits={overviewVisits} today={today} timezone={studio.timezone} projected={projected} earned={earned} decide={decide}/>}
+        {tab === 'overview' && <OwnerOverview visits={overviewVisits} date={now.toISODate()!} timezone={studio.timezone} projected={projected} earned={earned} decide={decide}/>}
         {tab === 'bookings' && <OwnerDay timezone={studio.timezone} date={selected.toISODate()!}
           isToday={selected.hasSame(now,'day')} visits={byDay.map(toVisit)} save={saveDay}
+          week={<OwnerWeek date={selected} today={now} renderDay={({key,label,active,children}) =>
+            <a key={key} href={href(tab,key)} onClick={navigate} aria-current={active ? 'date' : undefined} aria-label={label}>{children}</a>}/>}
           toolbar={<div className="day-toolbar">
             <a className="button button-outline" href={href(tab,selected.minus({days:1}).toISODate())} onClick={navigate} aria-label="Предыдущий день"><ChevronLeft size={20}/></a>
             <time dateTime={selected.toISODate()!}>{selected.setLocale('ru').toFormat('cccc, d MMMM')}</time>
             <a className="button button-outline" href={href(tab,selected.plus({days:1}).toISODate())} onClick={navigate} aria-label="Следующий день"><ChevronRight size={20}/></a>
             {!selected.hasSame(now,'day') && <a className="button button-quiet" href={href(tab)} onClick={navigate}>Сегодня</a>}
           </div>}/>}
-        {tab === 'pending' && (pending.length ? <div className="owner-stack">{pending.map(item => <Card className="owner-card owner-pending-row" key={item.access}>
-          <VisitHeading item={item}/>
-          <form action={decide} className="row"><input type="hidden" name="id" value={item.access}/><DecisionButtons/></form>
-        </Card>)}</div> : <Card className="empty">Нет записей, которые нужно подтвердить.</Card>)}
-        {tab === 'services' && <div className="owner-stack">{studio.services.map(item => <CatalogEditor key={item.id} initial={serviceNamed(item.id) ?? item}/>)}</div>}
+        {tab === 'pending' && <OwnerQueue timezone={studio.timezone} visits={pending.map(toVisit)} decide={decide}/>}
+        {tab === 'services' && <div className="owner-catalog-list">{studio.services.map(item => <CatalogEditor key={item.id} initial={serviceNamed(item.id) ?? item}/>)}</div>}
         {tab === 'profile' && <div className="owner-profile-grid">
-          <ProfileSummary name={studio.name} address={studio.address} timezone={studio.timezone}/>
+          <ProfileSummary name={studio.name} address={studio.address} timezone={studio.timezone}
+            cover={<img src={imageUrl('contour-reflection',true)} alt="" decoding="async"/>}/>
           <Card className="owner-card owner-profile-card owner-profile-capacity"><form className="form" action={saveBoxes}>
             <CapacityFields count={capacity}/><Button type="submit">{t.save}</Button>
           </form></Card>
-          <Card className="owner-card owner-profile-card owner-profile-details"><h2>Контакты</h2>
-            <p>{studio.phone ? <a href={'tel:' + studio.phone}>{studio.phone}</a> : 'Телефон не указан'}</p>
-          </Card>
+          <ProfileContacts phone={studio.phone}/>
         </div>}
         {tab === 'billing' && <OwnerBilling end={now.plus({hours:subscriptionExpired ? -96 : 336}).toJSDate()}
           timezone={studio.timezone} graceDays={3} plans={[{id:'fortnight',days:14,amount:1090},{id:'standard',days:30,amount:1990}]}
-          payments={[{id:'sample-renewal',createdAt:now.minus({days:16}).toJSDate(),status:'PAID',amountRub:1990}]}
+          payments={[{id:'sample-renewal',createdAt:now.minus({days:16}).toJSDate(),status:'PAID',amountRub:1990,periodDays:30}]}
           planNote="Пример цен и истории платежей. Оплата доступна в рабочем кабинете." />}
       </main>
     </div>
-  </div>
-}
-
-function VisitHeading({item}: {item: Visit}) {
-  return <div>
-    <time className="muted" dateTime={item.startsAt}>{dateLabel(item.startsAt,studio.timezone)}</time>
-    <h3>{nameOf(item.serviceId)}</h3>
   </div>
 }
 
@@ -205,7 +198,8 @@ function CatalogEditor({initial}: {initial: CatalogService}) {
   }
 
   return <details className="owner-catalog-item">
-    <summary>{item.name}<span>{price(item.priceRub)}</span></summary>
+    <OwnerCatalogSummary name={item.name} amount={item.priceRub} minutes={item.durationMin}
+      photo={<Photo id={item.image} alt="" customUrl={item.photoUrl}/>}/>
     <div className="owner-card"><form className="form" onSubmit={save}>
       <div className="catalog-edit-photo"><Photo id={item.image} alt={item.name} customUrl={item.photoUrl}/></div>
       <Field label="Фото услуги"><Input name="file" type="file" accept="image/jpeg,image/png,image/webp"/></Field>

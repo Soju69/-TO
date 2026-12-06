@@ -1,17 +1,20 @@
 import Link from 'next/link'
 import Image from 'next/image'
 import { redirect } from 'next/navigation'
-import { CalendarDays, CarFront, ChevronLeft, ChevronRight, Clock3, CreditCard, ExternalLink, LayoutDashboard, LayoutGrid, LogOut, Settings2 } from 'lucide-react'
+import { CalendarDays, CarFront, ChevronLeft, ChevronRight, Clock3, CreditCard, ExternalLink, LayoutDashboard, LayoutGrid, LogOut, Plus, Settings2 } from 'lucide-react'
 import { DateTime } from 'luxon'
 import type { Service } from '@prisma/client'
 import { Button, Card, Field, Input } from '@/components/ui/control'
 import { currentBusiness } from '@/lib/security'
 import { db } from '@/lib/db'
-import { dateLabel, message, price, ru } from '@/lib/ru'
-import { DecisionButtons, OwnerOverview, type OwnerVisit } from '@/components/owner-overview'
+import { message, ru } from '@/lib/ru'
+import { OwnerOverview, type OwnerVisit } from '@/components/owner-overview'
+import { OwnerWeek } from '@/components/owner-week'
+import { OwnerQueue } from '@/components/owner-queue'
+import { OwnerCatalogSummary } from '@/components/owner-catalog-summary'
 import { OwnerDay } from '@/components/owner-day'
 import { OwnerNavigation } from '@/components/owner-navigation'
-import { CapacityFields, ProfileSummary } from '@/components/owner-profile'
+import { CapacityFields, ProfileContacts, ProfileSummary } from '@/components/owner-profile'
 import { GlassSelect, serviceLimitOptions } from '@/components/ui/glass-select'
 import { OwnerBilling } from '@/components/owner-billing'
 import { subscriptionState } from '@/lib/subscription'
@@ -72,9 +75,8 @@ async function Overview({studio}: {studio:Studio}) {
     id:item.id,service:item.service.name,status:item.status,startsAt:item.startsAt.toISOString(),name:item.clientName,
     phone:item.clientPhone,priceRub:item.priceRub,carClass:item.carClass,boxNumber:item.boxNumber,
   }])
-  const todayIds = rows.filter(item => item.startsAt >= today.toJSDate() && item.startsAt < today.plus({days:1}).toJSDate()).map(item => item.id)
   const projected = rows.reduce((total,item) => item.startsAt >= now.toJSDate() && (item.status === 'PENDING' || item.status === 'CONFIRMED') ? total + (item.priceRub ?? 0) : total,0)
-  return <OwnerOverview visits={visits} today={todayIds} timezone={studio.timezone} projected={projected} earned={completed._sum.priceRub ?? 0} decide={save}/>
+  return <OwnerOverview visits={visits} date={today.toISODate()!} timezone={studio.timezone} projected={projected} earned={completed._sum.priceRub ?? 0} decide={save}/>
 }
 
 async function Catalog({studio}: {studio:Studio}) {
@@ -83,12 +85,16 @@ async function Catalog({studio}: {studio:Studio}) {
     db.media.findMany({where:{businessId:studio.id,kind:{startsWith:'service:'}},select:{id:true,kind:true}}),
   ])
   const imagesByKind = new Map(images.map(item => [item.kind,item.id]))
-  return <div className="owner-stack">
-    <details className="owner-catalog-item" open><summary>{t.addService}</summary><ServiceForm/></details>
-    {services.map(item => <details className="owner-catalog-item" key={item.id}>
-      <summary>{item.name}<span>{price(item.priceRub)}</span></summary>
-      <ServiceForm item={item} photo={imagesByKind.get('service:' + item.id)}/>
-    </details>)}
+  return <div className="owner-catalog-list">
+    <details className="owner-catalog-item owner-catalog-add" open><summary><Plus size={19} aria-hidden="true"/>{t.addService}</summary><ServiceForm/></details>
+    {services.map(item => {
+      const photo = imagesByKind.get('service:' + item.id)
+      return <details className="owner-catalog-item" key={item.id}>
+        <OwnerCatalogSummary name={item.name} amount={item.priceRub} minutes={item.durationMin} active={item.active}
+          photo={photo ? <Image src={'/api/media/' + photo} width={176} height={118} alt=""/> : undefined}/>
+        <ServiceForm item={item} photo={photo}/>
+      </details>
+    })}
   </div>
 }
 
@@ -108,6 +114,8 @@ async function Bookings({studio, date}: {studio:Studio; date?:string}) {
   }])
   const isToday = selected.hasSame(today,'day')
   return <OwnerDay visits={visits} timezone={studio.timezone} isToday={isToday} date={selected.toISODate()!} save={save}
+    week={<OwnerWeek date={selected} today={today} renderDay={({key,label,active,children}) =>
+      <Link key={key} scroll={false} href={'/owner?tab=bookings&date=' + key} aria-current={active ? 'date' : undefined} aria-label={label}>{children}</Link>}/>}
     toolbar={<div className="day-toolbar">
       <Link scroll={false} href={href(selected.minus({days:1}))} className="button button-outline" aria-label="Предыдущий день"><ChevronLeft size={20}/></Link>
       <time dateTime={selected.toISODate()!}>{selected.setLocale('ru').toFormat('cccc, d MMMM')}</time>
@@ -120,14 +128,10 @@ async function PendingBookings({studio}: {studio:Studio}) {
   const records = await db.booking.findMany({
     where:{businessId:studio.id,status:'PENDING'},orderBy:{startsAt:'asc'},include:bookingFields,
   })
-  return records.length ? <div className="owner-stack">{records.map(item => <Card className="owner-card owner-pending-row" key={item.id}>
-    <div><time className="muted">{dateLabel(item.startsAt,studio.timezone)}</time><h3>{item.service.name}</h3>
-      <p>{item.clientName ?? t.anonymous}{item.clientPhone && <> · <a href={'tel:' + item.clientPhone}>{item.clientPhone}</a></>}</p>
-    </div>
-    <Action operation="decision" id={item.id} className="row">
-      <DecisionButtons/>
-    </Action>
-  </Card>)}</div> : <Card className="empty">Нет записей, которые нужно подтвердить.</Card>
+  return <OwnerQueue timezone={studio.timezone} decide={save} visits={records.map(item => ({
+    id:item.id,service:item.service.name,status:'PENDING',startsAt:item.startsAt.toISOString(),name:item.clientName,
+    phone:item.clientPhone,priceRub:item.priceRub,carClass:item.carClass,boxNumber:item.boxNumber,
+  }))}/>
 }
 
 async function Profile({ studio }: { studio: Studio }) {
@@ -136,11 +140,14 @@ async function Profile({ studio }: { studio: Studio }) {
     db.media.findMany({ where: { businessId: studio.id }, select: { id: true, kind: true } }),
     db.telegramConnection.findUnique({ where: { businessId: studio.id }, select: { chatId: true } }),
   ])
+  const cover = images.find(item => item.kind === 'hero')
   return <div className="owner-profile-grid">
-    <ProfileSummary name={studio.name} address={studio.address} timezone={studio.timezone}/>
+    <ProfileSummary name={studio.name} address={studio.address} timezone={studio.timezone}
+      cover={cover ? <Image src={'/api/media/' + cover.id} alt="" fill sizes="(max-width: 700px) 100vw, 600px"/> : undefined}/>
     <Card className="owner-card owner-profile-card owner-profile-capacity"><Action operation="boxes">
       <CapacityFields count={studio.boxCount}/><Button type="submit">{t.save}</Button>
     </Action></Card>
+    <ProfileContacts phone={studio.phone} email={studio.email}/>
     <Card className="owner-card owner-profile-card owner-profile-details"><h2>Данные студии</h2><Action operation="profile">
       <Field label={ru.studioName}><Input name="name" defaultValue={studio.name} required minLength={2} maxLength={90} /></Field>
       <Field label={t.serviceDesc}><textarea className="control" name="description" rows={3} defaultValue={studio.description} maxLength={500} /></Field>
@@ -158,7 +165,7 @@ async function Profile({ studio }: { studio: Studio }) {
       <Field label={t.timezone}><Input name="timezone" defaultValue={studio.timezone} required maxLength={60} /></Field>
       <Button type="submit">{t.save}</Button>
     </Action></Card>
-    <Card className="owner-card">
+    <Card className="owner-card owner-profile-card">
       <h2>{t.telegram}</h2>
       {telegram?.chatId ? <><p>{t.telegramConnected}</p><Action operation="disconnectTelegram">
         <Button type="submit" variant="outline">{t.disconnectTelegram}</Button></Action></> :

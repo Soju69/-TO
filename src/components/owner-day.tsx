@@ -1,17 +1,18 @@
 'use client'
 
 import { useId, useRef, useTransition, type ReactNode } from 'react'
-import { CalendarDays, CarFront, Clock3, Layers2, Trash2 } from 'lucide-react'
+import { CalendarDays, CarFront, Layers2, Trash2 } from 'lucide-react'
 import { Button, Card } from './ui/control'
 import { GlassSelect } from './ui/glass-select'
+import { DateTime } from 'luxon'
 import { dateLabel, price, ru } from '@/lib/ru'
 import type { OwnerVisit } from './owner-overview'
 
 const statuses = ['PENDING','CONFIRMED','CANCELLED','DONE'] as const
 const options = statuses.map(value => ({value,label:ru.status[value]}))
 
-export function OwnerDay({visits,timezone,date,toolbar,save,isToday}: {
-  visits:OwnerVisit[]; timezone:string; date:string; toolbar:ReactNode; isToday:boolean; save:(form:FormData)=>void|Promise<void>
+export function OwnerDay({visits,timezone,date,toolbar,week,save,isToday}: {
+  visits:OwnerVisit[]; timezone:string; date:string; toolbar:ReactNode; week:ReactNode; isToday:boolean; save:(form:FormData)=>void|Promise<void>
 }) {
   const active = visits.filter(item => item.status !== 'CANCELLED')
   return <>
@@ -23,9 +24,13 @@ export function OwnerDay({visits,timezone,date,toolbar,save,isToday}: {
       <div className="day-widget-side">{toolbar}
         <p>{visits.filter(item => item.status === 'PENDING').length} ожидают · {visits.filter(item => item.status === 'CONFIRMED' || item.status === 'DONE').length} подтверждены или завершены</p>
       </div>
+      {week}
     </Card>
-    {visits.length ? <div className="owner-stack">{visits.map(item =>
-      <DayVisit item={item} timezone={timezone} date={date} save={save} key={item.id}/>
+    {visits.length ? <div className="owner-timeline">{visits.map(item =>
+      <div className="owner-timeline-entry" key={item.id}>
+        <time dateTime={item.startsAt}>{DateTime.fromISO(item.startsAt,{zone:timezone}).toFormat('HH:mm')}</time>
+        <DayVisit item={item} timezone={timezone} date={date} save={save}/>
+      </div>
     )}</div> : <Card className="empty">На эту дату записей нет.</Card>}
   </>
 }
@@ -45,10 +50,9 @@ function DayVisit({item,timezone,date,save}: {item:OwnerVisit;timezone:string;da
   }
   return <Card className="owner-card owner-day-visit" data-saving={saving} aria-busy={saving}>
     <div className="day-visit-heading">
-      <time dateTime={item.startsAt}><Clock3 size={15} aria-hidden="true"/>{dateLabel(item.startsAt,timezone)}</time>
+      <h3>{item.service}</h3>
       {item.priceRub != null && <strong>{price(item.priceRub)}</strong>}
     </div>
-    <h3>{item.service}</h3>
     {item.description && <p className="muted">{item.description}</p>}
     <div className="day-visit-meta">
       {item.carClass && <span><CarFront size={17} aria-hidden="true"/>{item.carClass}</span>}
