@@ -1,3 +1,4 @@
+import profile from '../../content/korolev.json'
 import { theme } from '../../theme.config'
 
 export const themeCss = [
@@ -34,3 +35,20 @@ export const manifestTheme = {
   name: studio.name + ' · ' + studio.descriptor, short_name:studio.name,
   theme_color:theme.neutral[0], background_color:theme.neutral[0],
 }
+
+const korolevId = profile.seo.url + '#studio'
+export const korolevMetadata = {
+  title:profile.seo.title, description:profile.description, canonical:profile.seo.url,
+  structured:{
+    '@context':'https://schema.org',
+    '@graph':[
+      {'@id':korolevId,'@type':'AutomotiveBusiness',name:profile.name,url:profile.seo.url,
+        address:{'@type':'PostalAddress',streetAddress:profile.contacts.address,addressCountry:'RU'},
+        telephone:profile.contacts.phone,hasMap:profile.contacts.mapUrl,sameAs:[profile.contacts.telegram]},
+      ...profile.services.map(item => ({'@type':'Service',name:item.name,description:item.description,
+        provider:{'@id':korolevId},offers:{'@type':'Offer',price:item.priceRub,priceCurrency:'RUB'}})),
+    ],
+  },
+}
+
+export const korolevManifest = {...manifestTheme,name:profile.heroTitle,short_name:profile.name}

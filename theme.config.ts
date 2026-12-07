@@ -20,7 +20,7 @@ const presets = {
 
 const preset: keyof typeof presets = 'graphite'
 
-export type CatalogService = Omit<(typeof services)[number], 'dailyLimit' | 'fullDay'> & {dailyLimit?: number | null; fullDay?: boolean; photoUrl?: string}
+export type CatalogService = Omit<(typeof services)[number], 'dailyLimit' | 'fullDay'> & {dailyLimit?: number | null; fullDay?: boolean; photoUrl?: string; fixedPrice?: boolean}
 
 export const theme = {
   preset,
@@ -31,6 +31,8 @@ export const theme = {
   radius: 20,
   isDemo: true,
   studioSlug: 'pages-demo',
+  contactOnly: false,
+  galleryUrl: '',
   assetBase: '',
   liveHeroUrl: '',
   livePushKey: '',
@@ -41,7 +43,7 @@ export const theme = {
   content: {
     studio, services: services as CatalogService[], classes,
     ...sections,
-    reviews: sections.reviews as {name: string; text: string; rating: number; photo?: string; source?: string}[],
+    reviews: sections.reviews as {name: string; text: string; rating?: number; photo?: string; source?: string}[],
     ratings: sections.ratings as {name: string; value: string; count?: number; url: string}[],
     partners: sections.partners as {name: string; url?: string}[],
   },

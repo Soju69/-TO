@@ -15,8 +15,13 @@ const live = document.getElementById('studio-data')
 
 async function mount() {
   if (live) configureStudio(JSON.parse(live.textContent ?? '') as StudioConfig)
-  const catalogChanged = !live && applyLocalCatalog()
-  if (!live && (view.has('cabinet') || view.has('classic'))) {
+  const isKorolev = document.body.dataset.profile === 'korolev'
+  if (isKorolev) {
+    const {configureKorolev} = await import('./korolev')
+    configureKorolev()
+  }
+  const catalogChanged = !live && !isKorolev && applyLocalCatalog()
+  if (!live && !isKorolev && (view.has('cabinet') || view.has('classic'))) {
     createRoot(root).render(<Suspense fallback={null}>{view.has('cabinet') ? <OwnerPreview /> : <ClassicPreview />}</Suspense>)
     return
   }

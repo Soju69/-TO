@@ -15,23 +15,30 @@ try {
     configFile,
     build: { ssr: fileURLToPath(new URL('./prerender.tsx', import.meta.url)), outDir: renderDirectory },
   })
-  const { render, manifestTheme } = await import(pathToFileURL(join(renderDirectory, 'prerender.mjs')).href)
-  const entry = new URL('index.html', output)
-  const html = await readFile(entry, 'utf8')
-  await writeFile(entry, html.replace('<div id="root"></div>', () => '<div id="root">' + render() + '</div>'))
-  await writeFile(new URL('manifest.webmanifest', output), JSON.stringify({
-    id: './', ...manifestTheme, start_url: './', scope: './', lang: 'ru', display: 'standalone',
-    icons: icons.map((size) => ({ src: 'icon-' + size + '.png', sizes: size + 'x' + size, type: 'image/png',
-      purpose: size === 512 ? 'any maskable' : 'any' })),
-  }))
+  const { render, renderKorolev, manifestTheme, korolevManifest } = await import(pathToFileURL(join(renderDirectory, 'prerender.mjs')).href)
+  for (const [file,manifest,theme,renderPage] of [
+    ['index.html','manifest.webmanifest',manifestTheme,render],
+    ['korolev.html','korolev.webmanifest',korolevManifest,renderKorolev],
+  ]) {
+    const entry = new URL(file,output)
+    const html = await readFile(entry,'utf8')
+    await writeFile(entry,html.replace('<div id="root"></div>', () => '<div id="root">' + renderPage() + '</div>'))
+    await writeFile(new URL(manifest,output),JSON.stringify({
+      id:file === 'index.html' ? './' : './' + file, ...theme,
+      start_url:file === 'index.html' ? './' : './' + file, scope:'./', lang:'ru', display:'standalone',
+      icons:icons.map(size => ({src:'icon-' + size + '.png',sizes:size + 'x' + size,type:'image/png',
+        purpose:size === 512 ? 'any maskable' : 'any'})),
+    }))
+  }
 } finally {
   await rm(renderDirectory, { recursive: true, force: true })
 }
 await Promise.all(icons.map((size) => copyFile(new URL('icon-' + size + '.png', publicAssets), new URL('icon-' + size + '.png', output))))
 const assets = (await readdir(new URL('assets/', output))).sort().map((file) => './assets/' + file)
-const precache = ['./', './manifest.webmanifest', ...icons.map((size) => './icon-' + size + '.png'), ...assets.filter(file => /(?:index-.*\.(?:js|css)|(?:landing|control)-.*\.js|contour-reflection-small-.*\.webp)$/.test(file))]
+const precache = ['./', './manifest.webmanifest', './korolev.html', './korolev.webmanifest', ...icons.map((size) => './icon-' + size + '.png'), ...assets.filter(file => /(?:index-.*\.(?:js|css)|(?:landing|control|korolev|main)-.*\.js|contour-reflection-small-.*\.webp)$/.test(file))]
 const fingerprint = createHash('sha256').update(assets.join('|') + precache.join('|') + await readFile(new URL('index.html', output), 'utf8'))
 for (const size of icons) fingerprint.update(await readFile(new URL('icon-' + size + '.png',output)))
+fingerprint.update(await readFile(new URL('korolev.html',output)))
 const version = fingerprint.digest('hex').slice(0,12)
 await writeFile(new URL('sw.js', output), `
 const prefix = 'studio-pages:';
@@ -46,7 +53,7 @@ self.addEventListener('fetch', event => {
   const request = event.request;
   if (request.method !== 'GET' || !request.url.startsWith(self.registration.scope)) return;
   event.respondWith(caches.open(current).then(cache => request.mode === 'navigate'
-    ? fetch(request).catch(() => cache.match('./'))
+    ? fetch(request).catch(() => cache.match(new URL(request.url).pathname.endsWith('/korolev.html') ? './korolev.html' : './'))
     : cache.match(request).then(cached => cached || fetch(request).then(response => {
       if (response.ok && new URL(request.url).pathname.includes('/assets/')) {
         const copy = response.clone();

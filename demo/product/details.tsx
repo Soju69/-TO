@@ -1,7 +1,8 @@
 import { GlassSelect } from '@/components/ui/glass-select'
 import { useState, type CSSProperties } from 'react'
-import { BadgeCheck, MapPin, ShieldCheck, Star, ZoomIn } from 'lucide-react'
+import { BadgeCheck, MapPin, ShieldCheck, ZoomIn } from 'lucide-react'
 import { StudioMap } from '@/components/studio-map'
+import { Reviews } from './reviews'
 import { theme } from '../../theme.config'
 import { Accordion, Badge, Button, Card, Dialog, LinkButton, SectionHead, classes, getEstimate, money, services, type Selection } from './ui'
 import { Photo } from './media'
@@ -78,17 +79,7 @@ export function PartnersAndProof() {
         {openPhoto && <Photo id={openPhoto.image} alt={openPhoto.alt}/>}
       </Dialog>
     </section>}
-    {sections.reviews && (content.reviews.length > 0 || content.ratings.length > 0) && <section className="p-section" data-enter aria-labelledby="reviews-title">
-      <SectionHead id="reviews-title" title={copy.reviews} />
-      <div className="p-button-group">{content.ratings.map(item => <a className="p-button p-secondary" key={item.name} href={item.url}>
-        <Star size={17} aria-hidden="true"/>{item.name} · <span data-counter={Number(item.value.replace(',','.')) || undefined}>{item.value}</span>{item.count ? ' · ' + item.count + ' оценок' : ''}
-      </a>)}</div>
-      <div className="p-proof">{content.reviews.map(item => <Card key={item.name + item.text}>
-        {item.photo && <img className="p-avatar" loading="lazy" src={item.photo} alt="" width={52} height={52}/>}
-        <h3>{item.name}</h3><Badge>{item.rating} из 5</Badge><blockquote>{item.text}</blockquote>
-        {item.source && <a className="p-inline-link" href={item.source}>Оригинал отзыва</a>}
-      </Card>)}</div>
-    </section>}
+    <Reviews/>
     {sections.guarantees && <section className="p-section" data-enter aria-labelledby="guarantee-title">
       <SectionHead id="guarantee-title" title={copy.guarantees} />
       <div className="p-proof">{content.guarantees.map((item,index) => <Card key={item.title}>

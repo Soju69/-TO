@@ -7,7 +7,8 @@ import smallCar from '../../public/detailing/contour-reflection-small.webp?url'
 import { theme } from '../../theme.config'
 import { analyticsEnabled, enableAnalytics, goal } from './analytics'
 import { assetPath, Photo } from './media'
-import { Badge, Button, Dialog, LinkButton, MetalAction, SectionHead, classes, money, services, type Selection } from './ui'
+import { Badge, Button, Dialog, LinkButton, MetalAction, SectionHead, classes, money, type Selection } from './ui'
+import { Reviews } from './reviews'
 import { Mosaic } from './mosaic'
 import { VisitCard, useLatestVisit } from './visit-card'
 
@@ -21,14 +22,12 @@ const Proof = lazy(() => import('./details').then(module => ({default: module.Pa
 const auroraColors = ['#00ffa9','#c9ccd1','#00ffa9']
 const { content, copy, sections } = theme
 const { studio } = content
-const hasProof = sections.portfolio || sections.guarantees || sections.faq
-  || sections.reviews && (content.reviews.length > 0 || content.ratings.length > 0)
-const navigation = [
+function links() { return [
   { id:'top', text:'Главная', icon:House },
   { id:'services', text:copy.services, icon:LayoutGrid },
   ...(sections.booking ? [{id:'booking',text:'Моя запись',icon:CalendarDays}] : []),
   ...(sections.consultation ? [{id:'consultation',text:'AI-чат',icon:MessageCircle}] : []),
-]
+] }
 
 function Deferred({ children, className = '', ready = false }: {children: ReactNode; className?: string; ready?: boolean}) {
   const ref = useRef<HTMLDivElement>(null)
@@ -91,21 +90,24 @@ function Catalog({ onChoose }: {onChoose: (id: string) => void}) {
         event.preventDefault()
         event.stopPropagation()
       }}>
-      {services.map(item => <article className="p-service p-card" key={item.id}>
+      {content.services.map(item => <article className="p-service p-card" key={item.id}>
         <div className="p-service-image"><Photo id={item.image} alt="" customUrl={item.photoUrl}/><span aria-hidden="true"/></div>
         <div className="p-service-content">
           <h3>{item.name}</h3>
           <p>{item.description}</p>
-          <div className="p-service-meta"><Badge><Clock3 size={15} aria-hidden="true"/>{item.durationLabel}</Badge></div>
+          {item.durationLabel && <div className="p-service-meta"><Badge><Clock3 size={15} aria-hidden="true"/>{item.durationLabel}</Badge></div>}
           <div className="p-service-action">
-            <strong>от {money(item.priceRub)}</strong>
+            <strong>{item.fixedPrice ? '' : 'от '}{money(item.priceRub)}</strong>
             {sections.booking && <LinkButton variant="secondary" href="#booking" label={'Выбрать · ' + item.name} onClick={() => onChoose(item.id)}>Выбрать</LinkButton>}
+            {theme.contactOnly && telegramLink() && <LinkButton variant="secondary" href={telegramLink()} label={'Записаться в Telegram · ' + item.name}>Записаться</LinkButton>}
           </div>
         </div>
       </article>)}
     </div>
   </section>
 }
+
+function telegramLink() {return studio.contacts.telegram}
 
 function Footer() {
   const {phone,address,mapUrl,weekdays,weekends,telegram,whatsapp,max} = studio.contacts
@@ -117,22 +119,23 @@ function Footer() {
         <a className="p-brand" href="#top"><span>{studio.name}<small>{studio.descriptor}</small></span></a>
         <address>
           {phone ? <a href={'tel:' + phone.replace(/[^+\d]/g,'')} onClick={() => goal('phone_click')}><Phone size={17} aria-hidden="true"/>{phone}</a>
-            : theme.isDemo && <span><Phone size={17} aria-hidden="true"/>Телефон не подключён</span>}
+            : theme.isDemo && !theme.contactOnly && <span><Phone size={17} aria-hidden="true"/>Телефон не подключён</span>}
           {mapUrl && sections.map ? <a href={mapUrl}><MapPin size={17} aria-hidden="true"/>{address}</a>
             : <span><MapPin size={17} aria-hidden="true"/>{address}</span>}
         </address>
         <div className="p-footer-links">
-          {socials.map(({label,url}) => url ? <a key={label} href={url}>{label}</a> : theme.isDemo ? <span key={label}>{label}</span> : null)}
+          {socials.map(({label,url}) => url ? <a key={label} href={url}>{label}</a> : theme.isDemo && !theme.contactOnly ? <span key={label}>{label}</span> : null)}
+          {theme.galleryUrl && <a href={theme.galleryUrl}>Фото студии</a>}
         </div>
       </div>
       <div className="p-footer-hours">
         <h2>Часы работы</h2>
-        <dl>{theme.liveHours ? theme.liveHours.map(item => <div key={item.weekday}>
+        {theme.contactOnly ? <p>Уточните расписание <a href={mapUrl}>в Яндекс Картах</a> или по телефону.</p> : <dl>{theme.liveHours ? theme.liveHours.map(item => <div key={item.weekday}>
           <dt>{['Понедельник','Вторник','Среда','Четверг','Пятница','Суббота','Воскресенье'][item.weekday - 1]}</dt>
           <dd>{item.opens}–{item.closes}</dd></div>) : <><div><dt>Будни</dt><dd>{weekdays.opens}–{weekdays.closes}</dd></div>
-          <div><dt>Выходные</dt><dd>{weekends.opens}–{weekends.closes}</dd></div></>}</dl>
+          <div><dt>Выходные</dt><dd>{weekends.opens}–{weekends.closes}</dd></div></>}</dl>}
         <div className="p-footer-links">
-          {theme.isDemo ? <a href="?cabinet">Кабинет</a> : <a href="/login">Кабинет</a>}
+          {!theme.contactOnly && (theme.isDemo ? <a href="?cabinet">Кабинет</a> : <a href="/login">Кабинет</a>)}
           {theme.copy.privacyUrl && <a href={theme.copy.privacyUrl}>{theme.copy.privacy}</a>}
           {theme.metrikaId > 0 && !consent && <Button variant="ghost" onClick={() => {enableAnalytics();setConsent(analyticsEnabled())}}>Разрешить аналитику</Button>}
         </div>
@@ -151,6 +154,9 @@ export default function Landing() {
   const [bookingKey, setBookingKey] = useState(0)
   const [selection, setSelection] = useState<Selection>({serviceId:'',classId:classes[0]?.id ?? ''})
   const {visit,saveVisit} = useLatestVisit()
+  const [navigation] = useState(links)
+  const hasProof = sections.portfolio || sections.guarantees || sections.faq
+    || sections.reviews && (content.reviews.length > 0 || content.ratings.length > 0)
 
   useEffect(() => {
     const sync = () => {
@@ -197,7 +203,7 @@ export default function Landing() {
       window.removeEventListener('scroll',onScroll)
       dispose?.()
     }
-  },[])
+  },[navigation])
 
   function mark(id: string) {setJump(id);setActive(id)}
 
@@ -232,8 +238,9 @@ export default function Landing() {
               scale={1.6} opacity={0.9} mouseInteraction={false} intro={false} dpr={1} /></Suspense>}
           </div>
           <div className="p-hero-copy">
-            <div><h1 id="hero-title">{studio.name}</h1><p>{studio.hero.description}</p></div>
+            <div><h1 id="hero-title">{theme.contactOnly ? studio.hero.title : studio.name}</h1><p>{studio.hero.description}</p></div>
             {sections.booking && <MetalAction className="p-hero-cta" onClick={() => openBooking()}>{copy.book}</MetalAction>}
+            {theme.contactOnly && <LinkButton className="p-hero-cta" href={telegramLink()}>Записаться в Telegram</LinkButton>}
           </div>
         </div>
       </section>
@@ -243,7 +250,7 @@ export default function Landing() {
         {sections.comparison && <Deferred className="p-defer-comparison"><Comparison/></Deferred>}
         {sections.calculator && <Deferred><Calculator onChoose={choice => chooseBooking(choice.serviceId,undefined,choice.classId)}/></Deferred>}
         {sections.process && <Deferred className="p-defer-process"><Process/></Deferred>}
-        {hasProof && <Deferred className="p-defer-proof"><Proof/></Deferred>}
+        {theme.contactOnly ? <Reviews/> : hasProof && <Deferred className="p-defer-proof"><Proof/></Deferred>}
         {sections.consultation && <div id="consultation"><Deferred className="p-defer-consultation" ready={jump === 'consultation'}>
           <Consultation onBooked={saveVisit}/>
         </Deferred></div>}
