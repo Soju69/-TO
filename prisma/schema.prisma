@@ -28,6 +28,15 @@ model Owner {
   createdAt    DateTime   @default(now())
   business     Business?
   sessions     Session[]
+  passwordReset PasswordReset?
+}
+
+model PasswordReset {
+  tokenHash String   @id
+  ownerId   String   @unique @db.Uuid
+  expiresAt DateTime
+  owner     Owner    @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  @@index([expiresAt])
 }
 
 model Session {
@@ -46,9 +55,14 @@ model Business {
   name        String
   description String    @default("")
   address     String    @default("")
+  mapLatitude  Float?
+  mapLongitude Float?
+  telegramUrl  String    @default("")
+  vkUrl        String    @default("")
   phone       String    @default("")
   email       String    @default("")
   timezone    String    @default("Europe/Moscow")
+  boxCount    Int       @default(2)
   demo        Boolean   @default(false)
   createdAt   DateTime  @default(now())
   services    Service[]
@@ -71,6 +85,8 @@ model Service {
   business    Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
   name        String
   description String   @default("")
+  dailyLimit  Int?
+  fullDay     Boolean  @default(false)
   durationMin Int
   priceRub    Int
   active      Boolean  @default(true)
@@ -104,13 +120,17 @@ model Booking {
   service       Service       @relation(fields: [serviceId, businessId], references: [id, businessId])
   clientName    String?
   clientPhone   String?
+  carClass      String?
+  priceRub      Int?
   accessHash    String        @unique
+  boxNumber     Int           @default(1)
   startsAt      DateTime      @db.Timestamptz(3)
   endsAt        DateTime      @db.Timestamptz(3)
   status        BookingStatus @default(CONFIRMED)
   holdExpiresAt DateTime?
   consentAt     DateTime?
   createdAt     DateTime      @default(now())
+  push          BookingPushDestination[]
   @@index([businessId, startsAt])
 }
 
@@ -186,4 +206,15 @@ model PushDestination {
   auth       String
   createdAt  DateTime @default(now())
   @@index([businessId])
+}
+
+
+model BookingPushDestination {
+  bookingId String  @db.Uuid
+  booking   Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  endpoint  String
+  p256dh    String
+  auth      String
+
+  @@id([bookingId, endpoint])
 }

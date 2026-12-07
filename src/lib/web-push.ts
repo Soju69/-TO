@@ -11,26 +11,52 @@ export const endpointSchema = z.url().max(2048).refine((value) => {
     (hosts.has(url.hostname) || url.hostname.endsWith('.push.apple.com'))
 })
 
+export const pushAction = z.discriminatedUnion('action', [
+  z.object({action:z.literal('subscribe'),endpoint:endpointSchema,
+    keys:z.object({p256dh:z.string().regex(/^[A-Za-z0-9_-]{80,90}$/),auth:z.string().regex(/^[A-Za-z0-9_-]{20,24}$/)})}),
+  z.object({action:z.literal('unsubscribe'),endpoint:endpointSchema}),
+])
+
 export function vapid() {
   const { VAPID_SUBJECT: subject, VAPID_PUBLIC_KEY: publicKey, VAPID_PRIVATE_KEY: privateKey } = process.env
   if (subject && publicKey && privateKey) return { subject, publicKey, privateKey }
   return null
 }
 
-export async function pushBooking(businessId: string) {
-  const vapidDetails = vapid()
-  if (!vapidDetails) return
-  const devices = await db.pushDestination.findMany({ where: { businessId } })
-  await Promise.all(devices.map(async ({ endpoint, p256dh, auth }) => {
+type Destination = {endpoint:string;p256dh:string;auth:string}
+type Notice = {title:string;body:string;url:string;tag:string}
+
+async function deliver(devices: Destination[], payload: Notice, vapidDetails: NonNullable<ReturnType<typeof vapid>>,
+  onGone: (device: Destination) => Promise<unknown>) {
+  await Promise.all(devices.map(async device => {
+    const {endpoint,p256dh,auth} = device
     if (!endpointSchema.safeParse(endpoint).success) return
     try {
-      await sendNotification({ endpoint, keys: { p256dh, auth } }, JSON.stringify({
-        title: 'Новая запись', body: 'В студии появилась новая запись.',
-      }), { vapidDetails, timeout: 5000, TTL: 60 })
+      await sendNotification({endpoint,keys:{p256dh,auth}},JSON.stringify(payload),{vapidDetails,timeout:5000,TTL:86400})
     } catch (error) {
-      const status = (error as { statusCode?: number }).statusCode
-      if (status === 404 || status === 410) await db.pushDestination.deleteMany({ where: { businessId, endpoint } })
-      else console.warn(JSON.stringify({ event: 'push_booking_delivery_failed', status }))
+      const status = (error as {statusCode?:number}).statusCode
+      if (status === 404 || status === 410) await onGone(device)
+      else console.warn(JSON.stringify({event:'push_delivery_failed',status}))
     }
   }))
+}
+
+export async function pushBooking(businessId: string, bookingId: string) {
+  const config = vapid()
+  if (!config) return
+  const devices = await db.pushDestination.findMany({where:{businessId}})
+  await deliver(devices,{title:'Новая запись',body:'В студии появилась новая запись.',
+    url:'/owner?tab=pending',tag:'new-' + bookingId},config,device =>
+    db.pushDestination.deleteMany({where:{businessId,...device}}))
+}
+
+export async function pushBookingConfirmed(bookingId: string) {
+  const config = vapid()
+  if (!config) return
+  const booking = await db.booking.findUnique({where:{id:bookingId},
+    select:{status:true,business:{select:{slug:true}},push:true}})
+  if (booking?.status !== 'CONFIRMED') return
+  await deliver(booking.push,{title:'Запись подтверждена',body:'Студия ждёт вас в выбранное время.',
+    url:'/studio/' + booking.business.slug,tag:'confirmed-' + bookingId},config,device =>
+    db.bookingPushDestination.deleteMany({where:{bookingId,...device}}))
 }

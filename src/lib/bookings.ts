@@ -5,11 +5,12 @@ import { db } from './db'
 import { AppError } from './http'
 import { hash, token } from './security'
 import { subscriptionState } from './subscription'
-import { calculateSlots } from './schedule'
+import { availableBox, calculateSlots, dailyCapacity } from './schedule'
+import classes from '../../content/class-options.json'
 import type { bookingInput } from './validation'
 
 const blocking = ['HELD', 'PENDING', 'CONFIRMED', 'DONE'] as const
-type BusinessSchedule = Pick<Business, 'id' | 'timezone'>
+type BusinessSchedule = Pick<Business, 'id' | 'timezone' | 'boxCount'>
 type Tx = Prisma.TransactionClient
 
 export async function lockBusiness(tx: Tx, businessId: string) {
@@ -25,7 +26,7 @@ export async function publicBusiness(slug: string, tx: Tx = db) {
   return business
 }
 
-export async function freeSlots(business: BusinessSchedule, serviceId: string, date: string, tx: Tx = db, hold?: string) {
+export async function freeSlots(business: BusinessSchedule, serviceId: string, date: string, tx: Tx = db, hold?: string, includeUnavailable = false) {
   const now = new Date()
   const localDay = DateTime.fromISO(date, { zone: business.timezone })
   const today = DateTime.fromJSDate(now, { zone: business.timezone }).startOf('day')
@@ -38,16 +39,33 @@ export async function freeSlots(business: BusinessSchedule, serviceId: string, d
   if (!hours) return []
   const exception = await tx.scheduleException.findUnique({ where: { businessId_date: { businessId: business.id, date } } })
   if (exception) return []
-  const busy = await tx.booking.findMany({
-    where: {
-      businessId: business.id, status: { in: [...blocking] },
-      startsAt: { lt: localDay.plus({ days: 1 }).toJSDate() }, endsAt: { gt: localDay.toJSDate() },
-      OR: [{ status: { not: 'HELD' } }, { holdExpiresAt: { gt: now } }],
-      ...(hold ? { accessHash: { not: hash(hold) } } : {}),
+  const busy = await occupiedBookings(tx, business.id, localDay, now, hold ? {accessHash: {not:hash(hold)}} : {})
+  return calculateSlots({date,timezone:business.timezone,...hours,duration:service.durationMin,busy,now,boxCount:business.boxCount,
+    fullDay:service.fullDay,includeUnavailable,limitReached:!withinLimit(service,business,localDay,busy)})
+}
+
+function occupiedBookings(tx: Tx, businessId: string, day: DateTime, now: Date, exclude: Prisma.BookingWhereInput = {}) {
+  return tx.booking.findMany({
+    where:{
+      ...exclude, businessId, status:{in:[...blocking]},
+      startsAt:{lt:day.plus({days:1}).toJSDate()}, endsAt:{gt:day.toJSDate()},
+      OR:[{status:{not:'HELD'}},{holdExpiresAt:{gt:now}}],
     },
-    select: { startsAt: true, endsAt: true },
+    select:{startsAt:true,endsAt:true,boxNumber:true,serviceId:true},
   })
-  return calculateSlots({ date, timezone: business.timezone, ...hours, duration: service.durationMin, busy, now })
+}
+
+function withinLimit(service: {id:string; dailyLimit:number | null}, business: BusinessSchedule, day: DateTime, busy: {serviceId:string;startsAt:Date}[]) {
+  return busy.filter(item => item.serviceId === service.id && item.startsAt >= day.toJSDate()).length < dailyCapacity(service.dailyLimit,business.boxCount)
+}
+
+export async function boxForBooking(tx: Tx, business: BusinessSchedule, service: {id:string; dailyLimit:number | null},
+  startsAt: Date, endsAt: Date, exclude: Prisma.BookingWhereInput = {}) {
+  const day = DateTime.fromJSDate(startsAt,{zone:business.timezone}).startOf('day')
+  const busy = await occupiedBookings(tx,business.id,day,new Date(),exclude)
+  const box = withinLimit(service,business,day,busy) && availableBox(startsAt,endsAt,busy,business.boxCount)
+  if (!box) throw new AppError('slotTaken',409)
+  return box
 }
 
 type Reservation = { serviceId: string; startsAt: string }
@@ -66,11 +84,17 @@ export async function reserve(slug: string, input: Reservation, customer?: Custo
       const startsAt = new Date(input.startsAt)
       const date = DateTime.fromJSDate(startsAt, { zone: business.timezone }).toISODate()
       const slots = date ? await freeSlots(business, input.serviceId, date, tx, customer?.hold) : []
-      if (!slots.some((slot) => slot.startsAt === startsAt.toISOString())) throw new AppError('slotTaken', 409)
+      const slot = slots.find(item => item.startsAt === startsAt.toISOString())
+      if (!slot) throw new AppError('slotTaken', 409)
       const service = await tx.service.findUniqueOrThrow({ where: { id_businessId: { id: input.serviceId, businessId: business.id } } })
-      const endsAt = new Date(startsAt.getTime() + service.durationMin * 60_000)
+      const endsAt = new Date(slot.endsAt)
+      const boxNumber = await boxForBooking(tx,business,service,startsAt,endsAt,customer?.hold ? {accessHash:{not:accessHash}} : {})
+      const car = classes.find(item => item.id === customer?.classId)
       const data = {
-        status: customer ? 'CONFIRMED' as const : 'HELD' as const,
+        boxNumber,
+        status: customer ? business.demo ? 'CONFIRMED' as const : 'PENDING' as const : 'HELD' as const,
+        carClass: car?.name,
+        priceRub: customer ? car ? Math.round(service.priceRub * car.factor / 100) * 100 : service.priceRub : undefined,
         clientName: customer?.name,
         clientPhone: customer?.phone,
         consentAt: customer ? now : undefined,
@@ -94,9 +118,9 @@ export async function reserve(slug: string, input: Reservation, customer?: Custo
   }
 }
 
-export async function bookingByToken(slug: string, access: string) {
-  return db.booking.findFirst({
+export async function bookingByToken(slug: string, access: string, tx: Tx = db) {
+  return tx.booking.findFirst({
     where: { accessHash: hash(access), business: { slug }, status: { not: 'HELD' } },
-    select: { id: true, status: true, startsAt: true, service: { select: { name: true } }, business: { select: { timezone: true } } },
+    select: { id: true, businessId:true, status: true, startsAt: true, carClass: true, priceRub: true, service: { select: { name: true } }, business: { select: { timezone: true } } },
   })
 }

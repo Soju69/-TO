@@ -46,7 +46,7 @@ async function planSlots(serviceId: string, days: number, catalog: Parameters<ty
   return { serviceId, days }
 }
 
-type AssistantBusiness = { id: string; timezone: string; phone: string; address: string; email: string }
+type AssistantBusiness = { boxCount: number; id: string; timezone: string; phone: string; address: string; email: string }
 
 export async function answer(business: AssistantBusiness, question: string, selected?: string) {
   const services = await db.service.findMany({

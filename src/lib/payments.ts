@@ -20,8 +20,18 @@ export const callback = z.object({
 })
 
 export const billingAmount = () => positiveInt(process.env.SUBSCRIPTION_PRICE_RUB, 0)
+export const billingPeriodDays = () => positiveInt(process.env.SUBSCRIPTION_PERIOD_DAYS, 30)
+export const billingPlanIds = ['fortnight','standard'] as const
+export type BillingPlanId = typeof billingPlanIds[number]
+
+export function billingPlans() {
+  const standard = {id:'standard' as const,days:billingPeriodDays(),amount:billingAmount()}
+  if (standard.days === 14) return [standard]
+  return [{id:'fortnight' as const,days:14,amount:positiveInt(process.env.SUBSCRIPTION_PRICE_14_DAYS_RUB,0)},standard]
+}
+
 export function billingEnabled() {
-  return billingAmount() > 0 && Boolean(process.env.PLATEGA_MERCHANT_ID && process.env.PLATEGA_SECRET)
+  return billingPlans().some(plan => plan.amount > 0) && Boolean(process.env.PLATEGA_MERCHANT_ID && process.env.PLATEGA_SECRET)
 }
 
 export function validCallback(request: Request) {
@@ -45,12 +55,12 @@ class PlategaProvider implements PaymentProvider {
   }
 
   async create({ id, businessId, amount, method }: Parameters<PaymentProvider['create']>[0]) {
-    const billing = new URL('/owner?tab=subscription', appOrigin()).href
+    const billing = '/owner?tab=billing&payment='
     return checkout.parse(await this.call('/transaction/process', {
       paymentMethod: method === 'sbp' ? 2 : 11,
       paymentDetails: { amount, currency: 'RUB' },
       description: 'Подписка на онлайн-запись',
-      return: billing, failedUrl: billing, payload: id,
+      return: new URL(billing + 'return', appOrigin()).href, failedUrl: new URL(billing + 'failed', appOrigin()).href, payload: id,
       metadata: { userId: businessId, user_email: businessId + '@mail.ru' },
     }))
   }
@@ -59,11 +69,12 @@ class PlategaProvider implements PaymentProvider {
   }
 }
 
-export async function beginPayment(businessId: string, method: Method, provider: PaymentProvider = new PlategaProvider()) {
-  if (!billingEnabled()) throw new AppError('unavailable', 503)
-  const amountRub = billingAmount()
+export async function beginPayment(businessId: string, method: Method, provider: PaymentProvider = new PlategaProvider(), planId: BillingPlanId = 'standard') {
+  const plan = billingPlans().find(item => item.id === planId)
+  if (!billingEnabled() || !plan?.amount) throw new AppError('unavailable', 503)
+  const amountRub = plan.amount
   const payment = await db.payment.create({ data: {
-    businessId, amountRub, method, periodDays: positiveInt(process.env.SUBSCRIPTION_PERIOD_DAYS, 30),
+    businessId, amountRub, method, periodDays: plan.days,
   } })
   const checkout = await provider.create({ id: payment.id, businessId, amount: amountRub, method })
   const saved = await db.payment.update({ where: { id: payment.id }, data: { providerId: checkout.transactionId } })

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { IANAZone } from 'luxon'
+import classes from '../../content/class-options.json'
 
 export const slug = z.string().regex(/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/)
 export const day = z.iso.date()
@@ -18,4 +19,5 @@ export const bookingInput = z.object({
   phone,
   consent: z.literal(true),
   hold: secretToken.optional(),
+  classId: z.string().refine(value => classes.some(item => item.id === value)).optional(),
 })

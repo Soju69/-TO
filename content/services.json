@@ -1,0 +1,7 @@
+[
+  {"id":"body","name":"Керамика","description":"Усиливает блеск и облегчает уход за кузовом.","fit":"Для ежедневной эксплуатации","dailyLimit":2,"fullDay":true,"durationMin":360,"durationLabel":"1 день","priceRub":18900,"image":"ceramic"},
+  {"id":"ppf","name":"Защитная плёнка PPF","description":"Защищает уязвимые зоны кузова от сколов и царапин.","fit":"Для нового авто и частых поездок","durationMin":480,"durationLabel":"1–2 дня","priceRub":39900,"image":"ppf"},
+  {"id":"polish","name":"Полировка","description":"Убирает видимые следы моек и возвращает глубину цвета.","fit":"Для потускневшего лакокрасочного покрытия","durationMin":240,"durationLabel":"От 4 часов","priceRub":12900,"image":"after"},
+  {"id":"interior","name":"Химчистка салона","description":"Глубоко очищает сиденья, ковры и труднодоступные зоны.","fit":"Для тканевого или кожаного салона","durationMin":180,"durationLabel":"От 3 часов","priceRub":7900,"image":"interior"},
+  {"id":"tint","name":"Тонировка","description":"Снижает блики и ограничивает видимость салона снаружи.","fit":"Для задней полусферы","durationMin":120,"durationLabel":"От 2 часов","priceRub":6500,"image":"tint"}
+]

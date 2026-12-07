@@ -1,10 +1,29 @@
 import { DateTime } from 'luxon'
 
+type BusyInterval = {startsAt: Date; endsAt: Date; boxNumber?: number}
+
+export function availableBox(startsAt: Date, endsAt: Date, busy: BusyInterval[], boxCount: number) {
+  const occupied = new Set(busy.filter(item => item.startsAt < endsAt && startsAt < item.endsAt).map(item => item.boxNumber ?? 1))
+  return Array.from({length:boxCount}, (_, index) => index + 1).find(box => !occupied.has(box))
+}
+
+export function dailyCapacity(limit: number | null | undefined, boxes: number) {
+  return limit == null ? Infinity : Math.min(limit, boxes - 1)
+}
+
+export type TimeChoice = {startsAt:string; label:string; available?:boolean}
+export type TimeChoices = {slots:TimeChoice[]; unavailableSlots?:TimeChoice[]}
+
+export function displaySlots({slots,unavailableSlots = []}: TimeChoices) {
+  return [...slots,...unavailableSlots.map(item => ({...item,available:false}))]
+    .sort((a,b) => a.startsAt.localeCompare(b.startsAt))
+}
+
 export function calculateSlots({
-  date, timezone, opens, closes, duration, busy, now,
+  date, timezone, opens, closes, duration, busy, now, boxCount = 1, fullDay = false, includeUnavailable = false, limitReached = false,
 }: {
   date: string; timezone: string; opens: string; closes: string; duration: number;
-  busy: { startsAt: Date; endsAt: Date }[]; now: Date;
+  busy: BusyInterval[]; now: Date; boxCount?: number; fullDay?: boolean; includeUnavailable?: boolean; limitReached?:boolean;
 }) {
   const start = DateTime.fromISO(date + 'T' + opens, { zone: timezone })
   const end = DateTime.fromISO(date + 'T' + closes, { zone: timezone })
@@ -13,13 +32,20 @@ export function calculateSlots({
   const first = start.getPossibleOffsets().reduce((a, b) => a < b ? a : b)
   const last = end.getPossibleOffsets().reduce((a, b) => a > b ? a : b)
   const slots = []
-  for (let cursor = first; cursor.plus({ minutes: duration }) <= last; cursor = cursor.plus({ minutes: 30 })) {
+  for (let cursor = first; cursor < last; cursor = cursor.plus({ minutes: 30 })) {
+    const end = fullDay ? last : cursor.plus({ minutes: duration })
+    if (end > last) break
     const startsAt = cursor.toJSDate()
-    const endsAt = cursor.plus({ minutes: duration }).toJSDate()
-    if (startsAt <= now || busy.some((item) => item.startsAt < endsAt && startsAt < item.endsAt)) continue
-    const label = cursor.toFormat('HH:mm')
-    slots.push({ startsAt: startsAt.toISOString(), label: cursor.isInDST || cursor.getPossibleOffsets().length < 2
-      ? label : label + ' (UTC' + cursor.toFormat('ZZ') + ')' })
+    const endsAt = end.toJSDate()
+    if (startsAt > now) {
+      const available = !limitReached && availableBox(startsAt, endsAt, busy, boxCount) !== undefined
+      if (available || includeUnavailable) {
+        const label = cursor.toFormat('HH:mm')
+        slots.push({ startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString(), available, label: cursor.isInDST || cursor.getPossibleOffsets().length < 2
+          ? label : label + ' (UTC' + cursor.toFormat('ZZ') + ')' })
+      }
+    }
+    if (fullDay) break
   }
   return slots.map((slot, _, all) => all.some((item) => item !== slot && item.label === slot.label)
     ? { ...slot, label: DateTime.fromISO(slot.startsAt).setZone(timezone).toFormat("HH:mm ('UTC'ZZ)") } : slot)
