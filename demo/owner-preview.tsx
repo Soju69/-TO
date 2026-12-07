@@ -68,7 +68,6 @@ function Cabinet({onLogout}: {onLogout: () => void}) {
     startsAt:item.startsAt,priceRub:item.priceRub,carClass:item.carClass,boxNumber:item.boxNumber ?? 1,
   })
   const overviewVisits = byTime.filter(item => visitDay(item) >= now.startOf('day') || statusOf(item) === 'PENDING').map(toVisit)
-  const earned = byTime.reduce((total,item) => statusOf(item) === 'DONE' && visitDay(item).hasSame(now,'month') ? total + (item.priceRub ?? 0) : total,0)
   const subscriptionExpired = params.get('subscription') === 'expired'
 
   useEffect(() => {
@@ -145,7 +144,7 @@ function Cabinet({onLogout}: {onLogout: () => void}) {
         <h1>{title}</h1>
         {error && <p className="error" role="alert">{error}</p>}
         {saved && <p className="notice" role="status">{t.saved}</p>}
-        {tab === 'overview' && <OwnerOverview visits={overviewVisits} date={now.toISODate()!} timezone={studio.timezone} timestamp={now.toMillis()} earned={earned} decide={decide}/>}
+        {tab === 'overview' && <OwnerOverview visits={overviewVisits} date={now.toISODate()!} timezone={studio.timezone} timestamp={now.toMillis()} decide={decide}/>}
         {tab === 'bookings' && <OwnerDay timezone={studio.timezone} date={selected.toISODate()!}
           isToday={selected.hasSame(now,'day')} visits={byDay.map(toVisit)} save={saveDay}
           week={<OwnerWeek date={selected} today={now} renderDay={({key,label,active,children}) =>

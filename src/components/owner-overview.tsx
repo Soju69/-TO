@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { DateTime } from 'luxon'
-import { CalendarDays, ChevronDown, Clock3, ListChecks, Wallet } from 'lucide-react'
+import { CalendarDays, ChevronDown, Clock3, ListChecks } from 'lucide-react'
 import { Check, X } from 'lucide'
 import { MorphIcon } from 'morphicons/react'
 import { Button, Card } from './ui/control'
@@ -14,8 +14,8 @@ export type OwnerVisit = {
   description?:string; name?:string|null; phone?:string|null; carClass?:string|null; priceRub?:number|null; boxNumber?:number;
 }
 
-export function OwnerOverview({visits, date, timezone, timestamp, earned, decide}: {
-  visits:OwnerVisit[]; date:string; timezone:string; timestamp:number; earned:number; decide:(form:FormData) => void | Promise<void>;
+export function OwnerOverview({visits, date, timezone, timestamp, decide}: {
+  visits:OwnerVisit[]; date:string; timezone:string; timestamp:number; decide:(form:FormData) => void | Promise<void>;
 }) {
   const [filter,setFilter] = useState('all')
   const [expanded,setExpanded] = useState<string>()
@@ -30,20 +30,21 @@ export function OwnerOverview({visits, date, timezone, timestamp, earned, decide
   const total = [...counts.values()].reduce((sum,value) => sum + value,0)
   const scale = Math.max(1,...counts.values())
   const stats = [
-    ['Записи сегодня',counts.get(date) ?? 0,CalendarDays,''], ['Ждут подтверждения',pending,Clock3,''],
-    ['Доход за месяц',price(earned),Wallet,'По завершённым визитам'],
+    ['Записи сегодня',counts.get(date) ?? 0,CalendarDays], ['Ждут подтверждения',pending,Clock3],
   ] as const
   const filters = [['all','Все'],['PENDING','Ожидают'],['CONFIRMED','Подтверждены']] as const
   const displayed = visits.filter(item => filter === 'all' || item.status === filter)
   return <>
     <div className="owner-dashboard-grid">
     <OwnerRevenue visits={visits} timezone={timezone} timestamp={timestamp}/>
-    <div className="owner-overview-widgets">{stats.map(([label,value,Icon,hint]) => <Card className="overview-widget" key={label}>
-      <Icon aria-hidden="true" size={22}/><strong>{value}</strong><span>{label}</span>{hint && <small>{hint}</small>}
+    <div className="owner-overview-widgets">{stats.map(([label,value,Icon]) => <Card className="overview-widget" key={label}>
+      <Icon aria-hidden="true" size={22}/><strong>{value}</strong><span>{label}</span>
     </Card>)}</div>
     <Card className="owner-volume">
-      <header><span className="owner-widget-icon"><CalendarDays size={20} aria-hidden="true"/></span>
-        <div><h2>Записи на неделю</h2><p>Ближайшие 7 дней</p></div><strong>{total}</strong>
+      <header>
+        <h2>Записи на неделю</h2>
+        <p>Ближайшие 7 дней</p>
+        <strong>{total}</strong>
       </header>
       <ul className="owner-volume-chart">{days.map(day => {
         const value = counts.get(day.toISODate()) ?? 0

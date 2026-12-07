@@ -67,15 +67,15 @@ type Studio = NonNullable<Awaited<ReturnType<typeof currentBusiness>>>
 async function Overview({studio}: {studio:Studio}) {
   const now = DateTime.now().setZone(studio.timezone)
   const today = now.startOf('day')
-  const [rows, completed] = await Promise.all([db.booking.findMany({
+  const rows = await db.booking.findMany({
     where:{businessId:studio.id,status:{not:'HELD'},OR:[{startsAt:{gte:today.toJSDate()}},{status:'PENDING'}]},
     include:{service:{select:{name:true}}},orderBy:{startsAt:'asc'},
-  }), db.booking.aggregate({where:{businessId:studio.id,status:'DONE',startsAt:{gte:now.startOf('month').toJSDate(),lt:now.plus({months:1}).startOf('month').toJSDate()}},_sum:{priceRub:true}})])
+  })
   const visits = rows.flatMap((item):OwnerVisit[] => item.status === 'HELD' ? [] : [{
     id:item.id,service:item.service.name,status:item.status,startsAt:item.startsAt.toISOString(),name:item.clientName,
     phone:item.clientPhone,priceRub:item.priceRub,carClass:item.carClass,boxNumber:item.boxNumber,
   }])
-  return <OwnerOverview visits={visits} date={today.toISODate()!} timezone={studio.timezone} timestamp={now.toMillis()} earned={completed._sum.priceRub ?? 0} decide={save}/>
+  return <OwnerOverview visits={visits} date={today.toISODate()!} timezone={studio.timezone} timestamp={now.toMillis()} decide={save}/>
 }
 
 async function Catalog({studio}: {studio:Studio}) {

@@ -709,19 +709,33 @@ textarea.control { resize: vertical; }
   grid-template-rows:auto auto 1fr;
 }
 .owner-dashboard-grid .overview-widget strong { font-size:clamp(1.25rem,2.4vw,2.15rem); }
-.owner-volume { display:grid;align-content:space-between;gap:1rem;padding:clamp(.85rem,2.2vw,1.4rem);background:var(--dash-panel); }
-.owner-volume header { display:flex;align-items:center;gap:.65rem; }
-.owner-volume header div { flex:1;min-width:0; }
-.owner-volume header h2 { font-size:1.04rem; }
+.owner-volume {
+  display:grid;grid-template-columns:minmax(0,.82fr) minmax(0,1.35fr);align-content:center;align-items:center;
+  gap:clamp(.65rem,2vw,1.2rem);padding:clamp(.9rem,2.4vw,1.5rem);border-radius:26px;
+  background:#1b201d;border-color:#ffffff12;box-shadow:inset 0 1px 0 #ffffff0b;
+}
+.owner-volume header { display:grid;align-content:center;gap:.32rem;min-width:0; }
+.owner-volume header h2 { font-size:clamp(.87rem,1.7vw,1.1rem);line-height:1.2; }
 .owner-volume header p { color:var(--dash-muted);font-size:.77rem; }
-.owner-volume header > strong { font-size:1.65rem; }
-.owner-volume-chart { display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:.3rem;list-style:none;padding:0;margin:0; }
-.owner-volume-chart li { display:grid;justify-items:center;gap:.3rem;font-variant-numeric:tabular-nums;color:var(--dash-muted);font-size:.75rem; }
-.owner-volume-chart li[data-today=true] { color:var(--dash-accent); }
-.owner-volume-chart meter { appearance:none;writing-mode:vertical-lr;direction:rtl;width:min(75%,26px);height:83px;border:0;background:#ffffff0b;border-radius:4px; }
-.owner-volume-chart meter::-webkit-meter-bar { background:#ffffff0b;border:0;border-radius:4px; }
-.owner-volume-chart meter::-webkit-meter-optimum-value { background:var(--dash-accent);border-radius:4px; }
-.owner-volume-chart meter::-moz-meter-bar { background:var(--dash-accent);border-radius:4px; }
+.owner-volume header > strong {
+  margin-top:.6rem;padding-top:.36rem;border-top:1px solid #d5efdc39;
+  font-size:clamp(2rem,4vw,3rem);line-height:1.05;font-variant-numeric:tabular-nums;letter-spacing:-.05em;
+}
+.owner-volume-chart { display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:clamp(.22rem,.8vw,.55rem);list-style:none;padding:0;margin:0; }
+.owner-volume-chart li { display:grid;justify-items:center;gap:.38rem;font-variant-numeric:tabular-nums;color:var(--dash-muted);font-size:.72rem; }
+.owner-volume-chart li[data-today=true] { color:#bdf2cc; }
+.owner-volume-chart meter {
+  appearance:none;writing-mode:vertical-lr;direction:rtl;width:min(78%,17px);height:105px;border:0;
+  background:#ffffff0b;border-radius:999px;
+}
+.owner-volume-chart meter::-webkit-meter-bar { background:#ffffff0b;border:0;border-radius:999px; }
+.owner-volume-chart meter::-webkit-meter-optimum-value {
+  background:linear-gradient(to bottom,#dcffe6 0%,#77dda3 24%,#367d52 78%,#2a583b 100%);border-radius:999px;
+  box-shadow:inset 0 1px 2px #e1ffe994;
+}
+.owner-volume-chart meter::-moz-meter-bar {
+  background:linear-gradient(to bottom,#dcffe6 0%,#77dda3 24%,#367d52 78%,#2a583b 100%);border-radius:999px;
+}
 .owner-log { display:grid;gap:.65rem; }
 .owner-log .owner-stack { gap:.4rem; }
 .owner-log .owner-visit { border-radius:14px;background:var(--dash-surface); }
@@ -820,7 +834,7 @@ textarea.control { resize: vertical; }
 .owner-dashboard-grid { grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);grid-template-areas:"revenue volume" "metrics metrics"; }
 .owner-dashboard-grid .revenue-widget { grid-area:revenue; }
 .owner-dashboard-grid .owner-volume { grid-area:volume; }
-.owner-dashboard-grid .owner-overview-widgets { grid-area:metrics;grid-template-columns:repeat(3,minmax(0,1fr)); }
+.owner-dashboard-grid .owner-overview-widgets { grid-area:metrics;grid-template-columns:repeat(2,minmax(0,1fr)); }
 .owner-dashboard-grid .revenue-widget {
   display:block;position:relative;isolation:isolate;overflow:hidden;padding:0;min-height:278px;
   background:#1b201d;border:1px solid #ffffff0d;border-radius:26px;
@@ -841,8 +855,4 @@ textarea.control { resize: vertical; }
 .revenue-periods button:hover { background:#151b1780; }
 @media (max-width:760px) {
   .owner-dashboard-grid { grid-template-columns:minmax(0,1fr);grid-template-areas:"revenue" "metrics" "volume"; }
-}
-@media (max-width:400px) {
-  .owner-dashboard-grid .owner-overview-widgets { grid-template-columns:repeat(2,minmax(0,1fr)); }
-  .owner-dashboard-grid .owner-overview-widgets .overview-widget:last-child { grid-column:1 / -1; }
 }
