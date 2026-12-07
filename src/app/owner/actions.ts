@@ -11,7 +11,8 @@ import { db } from '@/lib/db'
 import { AppError } from '@/lib/http'
 import { day, hour, id, phone, zone } from '@/lib/validation'
 import { subscriptionState } from '@/lib/subscription'
-import { boxForBooking, lockBusiness } from '@/lib/bookings'
+import { lockBusiness } from '@/lib/bookings'
+import { changeBookingStatus, ownerBookingStatus } from '@/lib/owner-booking-status'
 import { beginPayment, billingPlanIds } from '@/lib/payments'
 import { emailEnabled, telegramName } from '@/lib/telegram'
 
@@ -171,16 +172,9 @@ export async function save(form: FormData) {
               if (!changed.count) throw new AppError('notFound',404)
               if (status === 'CONFIRMED') confirmedBooking = bookingId
             } else if (operation === 'status') {
-              const status = parse(z.enum(['CONFIRMED', 'CANCELLED', 'DONE', 'PENDING']), text(form, 'status'))
-              const item = await tx.booking.findFirst({where,include:{service:true}})
-              if (!item) throw new AppError('notFound',404)
-              let boxNumber = item.boxNumber
-              if (item.status === 'CANCELLED' && status !== 'CANCELLED') {
-                const current = await tx.business.findUniqueOrThrow({where:{id:businessId}})
-                boxNumber = await boxForBooking(tx,current,item.service,item.startsAt,item.endsAt,{id:{not:item.id}})
-              }
-              await tx.booking.update({where:{id:item.id},data:{status,boxNumber}})
-              if (item.status !== 'CONFIRMED' && status === 'CONFIRMED') confirmedBooking = bookingId
+              const status = parse(ownerBookingStatus,text(form,'status'))
+              const result = await changeBookingStatus(tx,businessId,bookingId,status)
+              if (result.newlyConfirmed) confirmedBooking = bookingId
             } else if (operation === 'deleteBooking') {
               const deleted = await tx.booking.deleteMany({where})
               if (!deleted.count) throw new AppError('notFound',404)
