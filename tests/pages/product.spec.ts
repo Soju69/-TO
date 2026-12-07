@@ -231,3 +231,29 @@ test('owner switches tabs and dates without reloading and can edit a service', a
   await page.getByRole('link',{name:'Страница студии'}).click()
   await expect(page.getByText('Обновлённое описание услуги')).toBeVisible()
 })
+
+test('revenue forecast switches period and excludes cancelled visits', async ({page}) => {
+  await page.addInitScript(() => {
+    const now = Date.now()
+    const visits = [
+      {hours:2, amount:1000, status:'CONFIRMED'}, {hours:48, amount:2000, status:'PENDING'},
+      {hours:240, amount:3000, status:'CONFIRMED'}, {hours:1, amount:9999, status:'CANCELLED'},
+    ].map(({hours,amount,status},index) => ({
+      access:'forecast-' + index,serviceId:'tint',status,priceRub:amount,
+      startsAt:new Date(now + hours * 3600000).toISOString(),
+      endsAt:new Date(now + (hours + 1) * 3600000).toISOString(),
+    }))
+    localStorage.setItem('studio-pages-demo:visits',JSON.stringify(visits))
+    sessionStorage.setItem('studio-pages-demo:owner-signed-in','1')
+  })
+  await page.goto('/?cabinet')
+  const forecast = page.getByRole('region',{name:'Ожидаемый доход'})
+  const total = forecast.locator('output')
+  await expect(total).toHaveText(/3\s000\s₽/)
+  await expect(forecast.getByRole('button',{name:'7 дней'})).toHaveAttribute('aria-pressed','true')
+  await expect(forecast).toContainText('33%')
+  await forecast.getByRole('button',{name:'24 ч'}).click()
+  await expect(total).toHaveText(/1\s000\s₽/)
+  await forecast.getByRole('button',{name:'30 дней'}).click()
+  await expect(total).toHaveText(/6\s000\s₽/)
+})

@@ -75,8 +75,7 @@ async function Overview({studio}: {studio:Studio}) {
     id:item.id,service:item.service.name,status:item.status,startsAt:item.startsAt.toISOString(),name:item.clientName,
     phone:item.clientPhone,priceRub:item.priceRub,carClass:item.carClass,boxNumber:item.boxNumber,
   }])
-  const projected = rows.reduce((total,item) => item.startsAt >= now.toJSDate() && (item.status === 'PENDING' || item.status === 'CONFIRMED') ? total + (item.priceRub ?? 0) : total,0)
-  return <OwnerOverview visits={visits} date={today.toISODate()!} timezone={studio.timezone} projected={projected} earned={completed._sum.priceRub ?? 0} decide={save}/>
+  return <OwnerOverview visits={visits} date={today.toISODate()!} timezone={studio.timezone} timestamp={now.toMillis()} earned={completed._sum.priceRub ?? 0} decide={save}/>
 }
 
 async function Catalog({studio}: {studio:Studio}) {

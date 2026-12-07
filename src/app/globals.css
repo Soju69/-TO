@@ -816,3 +816,33 @@ textarea.control { resize: vertical; }
 @media (prefers-reduced-motion:reduce) { .owner-catalog-summary > svg { transition:none; } }
 @media (min-width:761px) { .owner-volume-chart meter { height:110px; } }
 .owner-profile-cover img { display:block; }
+
+.owner-dashboard-grid { grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);grid-template-areas:"revenue volume" "metrics metrics"; }
+.owner-dashboard-grid .revenue-widget { grid-area:revenue; }
+.owner-dashboard-grid .owner-volume { grid-area:volume; }
+.owner-dashboard-grid .owner-overview-widgets { grid-area:metrics;grid-template-columns:repeat(3,minmax(0,1fr)); }
+.owner-dashboard-grid .revenue-widget {
+  display:block;position:relative;isolation:isolate;overflow:hidden;padding:0;min-height:278px;
+  background:#1b201d;border:1px solid #ffffff0d;border-radius:26px;
+}
+.revenue-widget-copy { position:relative;z-index:1;display:grid;gap:.32rem;padding:clamp(1.05rem,3vw,1.55rem); }
+.revenue-widget-copy h2 { font-size:.9rem;font-weight:550;color:#a6afa8;letter-spacing:0; }
+.revenue-total { color:#f3f5f2;font-size:clamp(2rem,4vw,3rem);line-height:1.04;font-weight:700;letter-spacing:-.055em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere; }
+.revenue-confirmed { display:flex;flex-wrap:wrap;align-items:center;gap:.45rem;color:#82ecae;font-size:.81rem; }
+.revenue-widget .revenue-confirmed span { color:inherit; }
+.revenue-confirmed .revenue-chip { border-radius:999px;padding:.2rem .48rem;background:#3de28b22; }
+.revenue-curve { position:absolute;display:block;z-index:0;inset:auto 0 0;width:100%;height:62%;pointer-events:none; }
+.revenue-periods { position:absolute;z-index:1;bottom:.85rem;inset-inline:0;display:flex;justify-content:center;gap:.5rem;padding-inline:.6rem; }
+.revenue-periods button {
+  appearance:none;border:0;border-radius:999px;background:transparent;color:#e1ebe4;
+  min-height:44px;padding:0 .88rem;cursor:pointer;font:inherit;font-size:.85rem;
+}
+.revenue-periods button[aria-pressed=true] { background:#151b17;color:#f6faf7; }
+.revenue-periods button:hover { background:#151b1780; }
+@media (max-width:760px) {
+  .owner-dashboard-grid { grid-template-columns:minmax(0,1fr);grid-template-areas:"revenue" "metrics" "volume"; }
+}
+@media (max-width:400px) {
+  .owner-dashboard-grid .owner-overview-widgets { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .owner-dashboard-grid .owner-overview-widgets .overview-widget:last-child { grid-column:1 / -1; }
+}
