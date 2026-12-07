@@ -16,6 +16,7 @@ export async function POST(request: Request) {
       where: { endsAt: { lt: cutoff }, OR: [{ clientName: { not: null } }, { clientPhone: { not: null } }] },
       data: { clientName: null, clientPhone: null, consentAt: null },
     }),
+    db.bookingPushDestination.deleteMany({where:{booking:{endsAt:{lt:new Date(now.getTime() - 86400_000)}}}}),
     db.booking.deleteMany({ where: { status: 'HELD', holdExpiresAt: { lte: now } } }),
     db.rateLimit.deleteMany({ where: { expiresAt: { lte: now } } }),
     db.passwordReset.deleteMany({ where: { expiresAt: { lte: now } } }),

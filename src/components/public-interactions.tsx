@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNod
 import { CalendarDays, Check, Clock3, Link2, Send, Sparkles, X } from 'lucide-react'
 import { CalendarDays as BookingIcon, House as HomeIcon, LayoutGrid as ServicesIcon, MessageCircle as ChatIcon, X as CloseChatIcon } from 'lucide'
 import { MorphIcon } from 'morphicons/react'
+import { VisitNotifications } from './visit-notifications'
 import { BookingCalendar, BookingRail } from './booking-options'
 import { Button, Card, Field, Input } from './ui/control'
 import { dateLabel, message, price, ru } from '@/lib/ru'
@@ -47,8 +48,8 @@ export function Reveal({ children }: { children: ReactNode }) {
   return children
 }
 
-export function PublicInteractions({ slug, services, timezone, today, lastDay, enabled, request = serverRequest, demo = false }: {
-  slug: string; services: Service[]; timezone: string; today: string; lastDay: string; enabled: boolean; request?: StudioRequest; demo?: boolean;
+export function PublicInteractions({ slug, services, timezone, today, lastDay, enabled, request = serverRequest, demo = false, pushPublicKey }: {
+  slug: string; services: Service[]; timezone: string; today: string; lastDay: string; enabled: boolean; request?: StudioRequest; demo?: boolean; pushPublicKey?:string;
 }) {
   const [serviceId, setServiceId] = useState('')
   const [date, setDate] = useState(today)
@@ -300,6 +301,8 @@ export function PublicInteractions({ slug, services, timezone, today, lastDay, e
           <p>{record.service} · {dateLabel(record.startsAt, record.timezone)}</p>
           {demo ? <p className="muted">{ru.pages.notice}</p> : <>
           <p className="muted">{ru.saveLink}</p>
+          {pushPublicKey && activeAccess && record.status === 'PENDING' &&
+            <VisitNotifications slug={slug} access={activeAccess} publicKey={pushPublicKey}/>}
           <div className="row"><Button type="button" variant="outline" onClick={copyRecord}><Link2 size={17} aria-hidden="true" />{copied ? ru.copied : ru.privateLink}</Button>
             {!clearStatus && <Button type="button" variant="quiet" onClick={deleteData} disabled={!online}>{ru.clearData}</Button>}</div>
           {clearStatus && <p role="status">{ru.cleared}</p>}

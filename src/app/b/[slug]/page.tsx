@@ -3,6 +3,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { DateTime } from 'luxon'
+import { vapid } from '@/lib/web-push'
 import { db } from '@/lib/db'
 import { ru } from '@/lib/ru'
 import { subscriptionState } from '@/lib/subscription'
@@ -53,6 +54,6 @@ export default async function StudioPage({ params }: { params: Promise<{ slug: s
     </div>)}</div> : null}
     privacyLink={<Link href="/privacy" prefetch={false}>{ru.policy}</Link>}>
     <PublicInteractions slug={slug} services={studio.services} timezone={studio.timezone} today={now.toISODate()!}
-      lastDay={now.plus({ days: 30 }).toISODate()!} enabled={canBook} />
+      lastDay={now.plus({ days: 30 }).toISODate()!} enabled={canBook} pushPublicKey={vapid()?.publicKey} />
   </StudioView>
 }

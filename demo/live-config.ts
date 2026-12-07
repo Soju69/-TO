@@ -2,7 +2,7 @@ import { theme } from '../theme.config'
 
 export type StudioConfig = {
   slug:string; name:string; description:string; address:string; phone:string; telegram:string; timezone:string;
-  heroUrl:string; canBook:boolean; hours:NonNullable<typeof theme.liveHours>; services:typeof theme.content.services;
+  heroUrl:string; pushPublicKey?:string; canBook:boolean; hours:NonNullable<typeof theme.liveHours>; services:typeof theme.content.services;
 }
 
 export function configureStudio(config: StudioConfig) {
@@ -10,6 +10,7 @@ export function configureStudio(config: StudioConfig) {
   theme.studioSlug = config.slug
   theme.assetBase = '/studio-app'
   theme.liveHeroUrl = config.heroUrl
+  theme.livePushKey = config.pushPublicKey ?? ''
   theme.liveHours = config.hours
   theme.bookingEndpoint = '/api/public/' + config.slug
   theme.sections.booking = config.canBook

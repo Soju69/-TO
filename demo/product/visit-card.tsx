@@ -4,6 +4,8 @@ import { CircleCheck, CircleX, Clock3, ClipboardCheck } from 'lucide'
 import { MorphIcon } from 'morphicons/react'
 import { theme } from '../../theme.config'
 import { Badge, money } from './ui'
+import { Photo } from './media'
+import { VisitNotifications } from '@/components/visit-notifications'
 
 const tokenKey = 'studio-record:' + theme.studioSlug
 const historyKey = tokenKey + ':summary'
@@ -74,14 +76,21 @@ export function VisitCard({ visit }: {visit: VisitSummary}) {
   const confirmed = visit.status === 'CONFIRMED'
   const icon = statusIcons[visit.status as keyof typeof statusIcons] ?? Clock3
   return <article className="p-visit-card" data-status={visit.status} aria-label="Ближайшая запись">
+    <Photo id="visit-glass" alt="" className="p-visit-background"/>
     <div className="p-visit-content">
-      <span aria-live="polite"><Badge><span className="p-visit-indicator" data-status={visit.status}><MorphIcon icon={icon} size={16} strokeWidth={1.8} reducedMotion="user"/></span>{statuses[visit.status] ?? 'Статус уточняется'}</Badge></span>
-      <h2>{confirmed ? 'Ждём вас' : visit.service}</h2>
-      <p className="p-visit-time"><CalendarDays size={17} aria-hidden="true"/><time dateTime={visit.startsAt}>{date.format(new Date(visit.startsAt))}</time></p>
-      <p><MapPin size={17} aria-hidden="true"/>{theme.content.studio.contacts.address}</p>
-      {confirmed && <p className="p-visit-service">{visit.service}</p>}
-      {typeof visit.priceRub === 'number' && <p>Стоимость от {money(visit.priceRub)}</p>}
-      {visit.carClass && !confirmed && <p>{visit.carClass}</p>}
+      <div className="p-visit-main">
+        <span aria-live="polite"><Badge><span className="p-visit-indicator" data-status={visit.status}><MorphIcon icon={icon} size={16} strokeWidth={1.8} reducedMotion="user"/></span>{statuses[visit.status] ?? 'Статус уточняется'}</Badge></span>
+        <h2>{confirmed ? 'Ждём вас' : visit.service}</h2>
+      </div>
+      <dl className="p-visit-details">
+        <div><dt>Дата и время</dt><dd><CalendarDays size={16} aria-hidden="true"/><time dateTime={visit.startsAt}>{date.format(new Date(visit.startsAt))}</time></dd></div>
+        {theme.content.studio.contacts.address && <div><dt>Адрес</dt><dd><MapPin size={16} aria-hidden="true"/>{theme.content.studio.contacts.address}</dd></div>}
+        {confirmed && <div><dt>Услуга</dt><dd>{visit.service}</dd></div>}
+        {visit.carClass && <div><dt>Класс автомобиля</dt><dd>{visit.carClass}</dd></div>}
+        {typeof visit.priceRub === 'number' && <div className="p-visit-price"><dt>Стоимость от</dt><dd>{money(visit.priceRub)}</dd></div>}
+      </dl>
+      {theme.livePushKey && visit.status === 'PENDING' &&
+        <VisitNotifications slug={theme.studioSlug} access={visit.access} publicKey={theme.livePushKey}/>}
     </div>
   </article>
 }

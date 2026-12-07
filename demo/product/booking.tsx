@@ -4,6 +4,7 @@ import { Controller, useForm } from 'react-hook-form'
 import { DateTime } from 'luxon'
 import { z } from 'zod'
 import { CalendarDays, Check, ChevronLeft } from 'lucide-react'
+import { VisitNotifications } from '@/components/visit-notifications'
 import { BookingCalendar, BookingRail } from '@/components/booking-options'
 import { dateLabel } from '@/lib/ru'
 import { displaySlots, type TimeChoice, type TimeChoices } from '@/lib/schedule'
@@ -23,7 +24,7 @@ const schema = z.object({
 type Contacts = z.infer<typeof schema>
 type SlotState = { key: string; data?: TimeChoice[]; error?: string }
 type VisitResult = { access: string; startsAt: string; endsAt?:string; status: string; carClass?: string; priceRub?: number }
-type Success = { start: string; service: string; minutes: number; access: string }
+type Success = { start: string; service: string; minutes: number; access: string; status:string }
 const steps = ['Услуга', 'Дата и время', 'Контакты']
 const servicePages = Array.from({length:Math.ceil(services.length / 9)},(_,index) => services.slice(index * 9,index * 9 + 9))
 
@@ -134,7 +135,7 @@ export default function Booking({ selection, onSelection, suggestedTime, onBooke
     setError('')
     try {
       const visit = await request<VisitResult>('booking', {serviceId: service.id, startsAt: slot, classId: selection.classId, ...data})
-      setSuccess({ start: visit.startsAt, service: service.name, minutes: visit.endsAt ? (Date.parse(visit.endsAt) - Date.parse(visit.startsAt)) / 60000 : service.durationMin, access: visit.access })
+      setSuccess({ start: visit.startsAt, service: service.name, minutes: visit.endsAt ? (Date.parse(visit.endsAt) - Date.parse(visit.startsAt)) / 60000 : service.durationMin, access: visit.access, status:visit.status })
       onBooked({access:visit.access,startsAt:visit.startsAt, status:visit.status, service:service.name,
         carClass:visit.carClass ?? classes.find(item => item.id === selection.classId)?.name,priceRub:visit.priceRub ?? amount ?? undefined})
       form.reset()
@@ -158,6 +159,8 @@ export default function Booking({ selection, onSelection, suggestedTime, onBooke
         <h3 ref={successHeading} tabIndex={-1}>Запись принята</h3>
         <p>{success.service} · {dateLabel(success.start, studio.timezone)}</p>
         <p>{theme.isDemo ? theme.copy.successDemo : theme.copy.nextSteps}</p>
+        {theme.livePushKey && success.status === 'PENDING' &&
+          <VisitNotifications slug={theme.studioSlug} access={success.access} publicKey={theme.livePushKey}/>}
         <Button onClick={() => downloadCalendar(success)}><CalendarDays size={18} />Добавить в календарь</Button>
         <Button variant="ghost" onClick={() => {setSuccess(undefined);setSlot('');setRetry(value => value + 1);go(0)}}>Новая запись</Button>
       </div> : <>

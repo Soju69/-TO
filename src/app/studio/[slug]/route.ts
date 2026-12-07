@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { StudioConfig } from '../../../../demo/live-config'
+import { vapid } from '@/lib/web-push'
 import { db } from '@/lib/db'
 import { subscriptionState } from '@/lib/subscription'
 import { slug as slugSchema } from '@/lib/validation'
@@ -21,7 +22,7 @@ export async function GET(request: Request,{params}: {params:Promise<{slug:strin
   const config: StudioConfig = {
     slug,name:studio.name,description:studio.description,address:studio.address,phone:studio.phone,
     telegram:studio.telegramUrl,timezone:studio.timezone,hours:studio.hours.map(({weekday,opens,closes}) => ({weekday,opens,closes})),
-    heroUrl:media.get('hero') ?? '',
+    heroUrl:media.get('hero') ?? '',pushPublicKey:vapid()?.publicKey,
     canBook:studio.services.length > 0 && (studio.demo || subscriptionState(studio.subscription?.currentPeriodEnd) !== 'expired'),
     services:studio.services.map((service,index) => ({...service,fit:'',durationLabel:service.fullDay ? '1 день' : service.durationMin + ' мин',image:images[index % images.length],photoUrl:media.get('service:' + service.id)})),
   }

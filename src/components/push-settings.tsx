@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { Button, Card } from './ui/control'
+import { devicePush } from '@/lib/client-push'
 import { message, ru } from '@/lib/ru'
 
 const t = ru.cabinet
@@ -20,26 +21,20 @@ export function PushSettings({ keyValue }: { keyValue: string }) {
     setPending(true)
     setStatus('')
     try {
-      if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
-        return setStatus(t.pushUnsupported)
-      }
-      if (enabled && await Notification.requestPermission() !== 'granted') return setStatus(t.pushDenied)
-      const registration = await navigator.serviceWorker.getRegistration()
-      const active = registration?.active ? registration : enabled
-        ? await navigator.serviceWorker.register('/sw.js').then(() => navigator.serviceWorker.ready) : undefined
-      let subscription = await active?.pushManager.getSubscription()
-      if (enabled && active) {
-        subscription ??= await active.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyValue })
+      const subscription = await devicePush(enabled,keyValue)
+      if (enabled && subscription) {
         await save({ action: 'subscribe', ...subscription.toJSON() })
         setStatus(t.pushOn)
       } else {
         if (subscription) {
           await save({ action: 'unsubscribe', endpoint: subscription.endpoint })
-          await subscription.unsubscribe()
         }
         setStatus(t.pushOff)
       }
-    } catch (error) { setStatus(message(error instanceof Error ? error.message : '')) }
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : ''
+      setStatus(reason === t.pushUnsupported || reason === t.pushDenied ? reason : message(reason))
+    }
     finally { setPending(false) }
   }
 

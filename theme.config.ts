@@ -33,6 +33,7 @@ export const theme = {
   studioSlug: 'pages-demo',
   assetBase: '',
   liveHeroUrl: '',
+  livePushKey: '',
   liveHours: null as {weekday:number; opens:string; closes:string}[] | null,
   bookingEndpoint: '', // Production appointment service supporting the StudioRequest contract.
   metrikaId: 0,

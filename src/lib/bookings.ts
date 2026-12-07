@@ -118,9 +118,9 @@ export async function reserve(slug: string, input: Reservation, customer?: Custo
   }
 }
 
-export async function bookingByToken(slug: string, access: string) {
-  return db.booking.findFirst({
+export async function bookingByToken(slug: string, access: string, tx: Tx = db) {
+  return tx.booking.findFirst({
     where: { accessHash: hash(access), business: { slug }, status: { not: 'HELD' } },
-    select: { id: true, status: true, startsAt: true, carClass: true, priceRub: true, service: { select: { name: true } }, business: { select: { timezone: true } } },
+    select: { id: true, businessId:true, status: true, startsAt: true, carClass: true, priceRub: true, service: { select: { name: true } }, business: { select: { timezone: true } } },
   })
 }

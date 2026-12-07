@@ -1,5 +1,5 @@
 /* global self, caches */
-const CACHE = 'studio-shell-v2'
+const CACHE = 'studio-shell-v3'
 const OFFLINE = '/offline.html'
 
 self.addEventListener('install', (event) => {
@@ -33,13 +33,23 @@ self.addEventListener('fetch', (event) => {
     })())
   }
 })
-self.addEventListener('push', (event) => {
-  const data = event.data?.json()
-  if (data?.title && data?.body) {
-    event.waitUntil(self.registration.showNotification(data.title, { body: data.body, icon: '/icon-192.png' }))
+function notificationPath(url) {
+  return typeof url === 'string' && (url === '/owner?tab=pending' || /^\/studio\/[a-z0-9-]+$/.test(url)) ? url : '/owner?tab=bookings'
+}
+self.addEventListener('push', event => {
+  let data
+  try {data = event.data?.json()} catch {return}
+  if (typeof data?.title === 'string' && typeof data.body === 'string') {
+    event.waitUntil(self.registration.showNotification(data.title, {
+      body:data.body,icon:'/icon-192.png',tag:data.tag,data:{url:notificationPath(data.url)},
+    }))
   }
 })
-self.addEventListener('notificationclick', (event) => {
+self.addEventListener('notificationclick', event => {
   event.notification.close()
-  event.waitUntil(self.clients.openWindow('/owner?tab=bookings'))
+  const target = new URL(notificationPath(event.notification.data?.url), self.location.origin)
+  event.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(clients => {
+    const existing = clients.find(client => client.url === target.href)
+    return existing ? existing.focus() : self.clients.openWindow(target.href)
+  }))
 })

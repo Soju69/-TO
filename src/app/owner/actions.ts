@@ -2,6 +2,8 @@
 
 import { redirect } from 'next/navigation'
 import { headers } from 'next/headers'
+import { after } from 'next/server'
+import { pushBookingConfirmed } from '@/lib/web-push'
 import { z } from 'zod'
 import sharp from 'sharp'
 import { currentBusiness, hash, limited, signOut, token } from '@/lib/security'
@@ -39,6 +41,7 @@ export async function save(form: FormData) {
   const date = day.safeParse(text(form,'date'))
   const target = '/owner?tab=' + (operation === 'decision' && text(form,'fromOverview') === '1' ? 'overview' : tab) + (tab === 'bookings' && date.success ? '&date=' + date.data : '')
   let destination = target
+  let confirmedBooking: string | undefined
   try {
     if (await limited(new Request('http://localhost', { headers: await headers() }), 'owner-action', 35, businessId)) throw new AppError('rate', 429)
     if (operation === 'payment') {
@@ -166,6 +169,7 @@ export async function save(form: FormData) {
               const status = parse(z.enum(['CONFIRMED','CANCELLED']),text(form,'status'))
               const changed = await tx.booking.updateMany({where:{id:bookingId,businessId,status:'PENDING'},data:{status}})
               if (!changed.count) throw new AppError('notFound',404)
+              if (status === 'CONFIRMED') confirmedBooking = bookingId
             } else if (operation === 'status') {
               const status = parse(z.enum(['CONFIRMED', 'CANCELLED', 'DONE', 'PENDING']), text(form, 'status'))
               const item = await tx.booking.findFirst({where,include:{service:true}})
@@ -176,10 +180,14 @@ export async function save(form: FormData) {
                 boxNumber = await boxForBooking(tx,current,item.service,item.startsAt,item.endsAt,{id:{not:item.id}})
               }
               await tx.booking.update({where:{id:item.id},data:{status,boxNumber}})
+              if (item.status !== 'CONFIRMED' && status === 'CONFIRMED') confirmedBooking = bookingId
             } else if (operation === 'deleteBooking') {
               const deleted = await tx.booking.deleteMany({where})
               if (!deleted.count) throw new AppError('notFound',404)
-            } else await tx.booking.updateMany({ where, data: { clientName: null, clientPhone: null, consentAt: null } })
+            } else {
+              await tx.booking.updateMany({where,data:{clientName:null,clientPhone:null,consentAt:null}})
+              await tx.bookingPushDestination.deleteMany({where:{bookingId,booking:{businessId}}})
+            }
             await audit('booking.' + operation, bookingId)
             break
           }
@@ -209,6 +217,8 @@ export async function save(form: FormData) {
           default: throw new AppError('invalid')
         }
       })
+      const confirmation = confirmedBooking
+      if (confirmation) after(() => pushBookingConfirmed(confirmation))
       destination += '&saved=1'
     }
   } catch (error) {

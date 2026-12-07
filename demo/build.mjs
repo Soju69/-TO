@@ -30,7 +30,9 @@ try {
 await Promise.all(icons.map((size) => copyFile(new URL('icon-' + size + '.png', publicAssets), new URL('icon-' + size + '.png', output))))
 const assets = (await readdir(new URL('assets/', output))).sort().map((file) => './assets/' + file)
 const precache = ['./', './manifest.webmanifest', ...icons.map((size) => './icon-' + size + '.png'), ...assets.filter(file => /(?:index-.*\.(?:js|css)|(?:landing|control)-.*\.js|contour-reflection-small-.*\.webp)$/.test(file))]
-const version = createHash('sha256').update(assets.join('|') + precache.join('|') + await readFile(new URL('index.html', output), 'utf8')).digest('hex').slice(0, 12)
+const fingerprint = createHash('sha256').update(assets.join('|') + precache.join('|') + await readFile(new URL('index.html', output), 'utf8'))
+for (const size of icons) fingerprint.update(await readFile(new URL('icon-' + size + '.png',output)))
+const version = fingerprint.digest('hex').slice(0,12)
 await writeFile(new URL('sw.js', output), `
 const prefix = 'studio-pages:';
 const current = prefix + '${version}';

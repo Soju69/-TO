@@ -130,6 +130,7 @@ model Booking {
   holdExpiresAt DateTime?
   consentAt     DateTime?
   createdAt     DateTime      @default(now())
+  push          BookingPushDestination[]
   @@index([businessId, startsAt])
 }
 
@@ -205,4 +206,15 @@ model PushDestination {
   auth       String
   createdAt  DateTime @default(now())
   @@index([businessId])
+}
+
+
+model BookingPushDestination {
+  bookingId String  @db.Uuid
+  booking   Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  endpoint  String
+  p256dh    String
+  auth      String
+
+  @@id([bookingId, endpoint])
 }
