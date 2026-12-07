@@ -153,7 +153,6 @@ function Cabinet({onLogout}: {onLogout: () => void}) {
             <a className="button button-outline" href={href(tab,selected.minus({days:1}).toISODate())} onClick={navigate} aria-label="Предыдущий день"><ChevronLeft size={20}/></a>
             <time dateTime={selected.toISODate()!}>{selected.setLocale('ru').toFormat('cccc, d MMMM')}</time>
             <a className="button button-outline" href={href(tab,selected.plus({days:1}).toISODate())} onClick={navigate} aria-label="Следующий день"><ChevronRight size={20}/></a>
-            {!selected.hasSame(now,'day') && <a className="button button-quiet" href={href(tab)} onClick={navigate}>Сегодня</a>}
           </div>}/>}
         {tab === 'pending' && <OwnerQueue timezone={studio.timezone} visits={pending.map(toVisit)} decide={decide}/>}
         {tab === 'services' && <div className="owner-catalog-list">{studio.services.map(item => <CatalogEditor key={item.id} initial={serviceNamed(item.id) ?? item}/>)}</div>}
@@ -196,7 +195,7 @@ function CatalogEditor({initial}: {initial: CatalogService}) {
   }
 
   return <details className="owner-catalog-item">
-    <OwnerCatalogSummary name={item.name} amount={item.priceRub} minutes={item.durationMin}
+    <OwnerCatalogSummary name={item.name} amount={item.priceRub} minutes={item.durationMin} fullDay={item.fullDay}
       photo={<Photo id={item.image} alt="" customUrl={item.photoUrl}/>}/>
     <div className="owner-card"><form className="form" onSubmit={save}>
       <div className="catalog-edit-photo"><Photo id={item.image} alt={item.name} customUrl={item.photoUrl}/></div>
@@ -204,6 +203,7 @@ function CatalogEditor({initial}: {initial: CatalogService}) {
       <Field label={t.serviceDesc}><textarea className="control" name="description" rows={3} defaultValue={item.description} maxLength={700}/></Field>
       <Field label={t.price}><Input name="priceRub" type="number" defaultValue={item.priceRub} min={0} max={2_000_000} required/></Field>
       <GlassSelect label="Лимит записей на услугу в день" name="dailyLimit" initial={String(item.dailyLimit ?? '')} options={serviceLimitOptions}/>
+      <label className="consent"><input name="fullDay" type="checkbox" defaultChecked={item.fullDay}/> Занимает бокс на весь рабочий день</label>
       {notice && <p className="notice" role="status">{notice}</p>}
       {error && <p className="error" role="alert">{error}</p>}
       <Button type="submit" disabled={pending}>{pending ? ru.sending : t.save}</Button>

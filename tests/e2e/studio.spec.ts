@@ -237,7 +237,7 @@ test('two ceramic visits leave the third box open for other services', async ({r
   const db = new PrismaClient({adapter:new PrismaPg({connectionString:process.env.DATABASE_URL})})
   try {
     const business = await db.business.update({where:{slug:tenant},data:{boxCount:3}})
-    const ceramic = await db.service.create({data:{businessId:business.id,name:'Керамика',durationMin:360,priceRub:18900,dailyLimit:2}})
+    const ceramic = await db.service.create({data:{businessId:business.id,name:'Керамика',durationMin:360,priceRub:18900,dailyLimit:2,fullDay:true}})
     const tint = await db.service.create({data:{businessId:business.id,name:'Тонировка',durationMin:60,priceRub:6500}})
     const date = tomorrow()
     const headers = {origin:baseURL!,'x-real-ip':'192.0.2.23'}
@@ -255,5 +255,43 @@ test('two ceramic visits leave the third box open for other services', async ({r
     expect((await book(tint.id)).status()).toBe(200)
     expect(await db.booking.findMany({where:{businessId:business.id},orderBy:{boxNumber:'asc'},select:{boxNumber:true}}))
       .toEqual([{boxNumber:1},{boxNumber:2},{boxNumber:3}])
+  } finally { await db.$disconnect() }
+})
+
+for (const capacity of [2,3]) test('full-day ceramics and short visits respect ' + capacity + ' boxes', async ({request,baseURL}) => {
+  const {tenant} = provision()
+  const db = new PrismaClient({adapter:new PrismaPg({connectionString:process.env.DATABASE_URL})})
+  try {
+    const business = await db.business.update({where:{slug:tenant},data:{boxCount:capacity}})
+    const [set,ceramic,tint] = await Promise.all([
+      db.service.create({data:{businessId:business.id,name:'Комплекс',durationMin:120,priceRub:6000}}),
+      db.service.create({data:{businessId:business.id,name:'Керамика',durationMin:360,priceRub:18900,dailyLimit:2,fullDay:true}}),
+      db.service.create({data:{businessId:business.id,name:'Тонировка',durationMin:120,priceRub:6500}}),
+    ])
+    const headers = {origin:baseURL!,'x-real-ip':'192.0.2.' + (22 + capacity)}
+    const endpoint = '/api/public/' + tenant
+    const date = tomorrow()
+    const slots = (serviceId:string) => request.post(endpoint + '/slots',{headers,data:{serviceId,date}}).then(value => value.json())
+    const book = (serviceId:string,startsAt:string) => request.post(endpoint + '/booking',{headers,
+      data:{serviceId,startsAt,name:'Клиент студии',phone:phone(),consent:true}})
+
+    const ceramicBefore = await slots(ceramic.id)
+    expect(ceramicBefore.slots).toHaveLength(1)
+    const opening = ceramicBefore.slots[0].startsAt as string
+    const closing = ceramicBefore.slots[0].endsAt as string
+    const shortEnd = DateTime.fromISO(opening).plus({hours:2}).toUTC().toISO()!
+    const weekend = DateTime.fromISO(date).weekday > 5
+    expect(DateTime.fromISO(closing,{zone:'Europe/Moscow'}).toFormat('HH:mm')).toBe(weekend ? '18:00' : '19:00')
+
+    expect((await book(set.id,opening)).status()).toBe(200)
+    expect((await book(ceramic.id,opening)).status()).toBe(200)
+    expect((await book(tint.id,opening)).status()).toBe(capacity === 3 ? 200 : 409)
+    const after = await slots(tint.id)
+    expect(after.unavailableSlots).toContainEqual(expect.objectContaining({startsAt:opening}))
+    expect(after.slots).toContainEqual(expect.objectContaining({startsAt:shortEnd}))
+    expect((await book(tint.id,opening)).status()).toBe(409)
+    const visits = await db.booking.findMany({where:{businessId:business.id},orderBy:{boxNumber:'asc'}})
+    const assignments = [[set.id,1,shortEnd],[ceramic.id,2,closing],[tint.id,3,shortEnd]]
+    expect(visits.map(item => [item.serviceId,item.boxNumber,item.endsAt.toISOString()])).toEqual(assignments.slice(0,capacity))
   } finally { await db.$disconnect() }
 })

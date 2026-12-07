@@ -54,16 +54,16 @@ function underLimit(serviceId: string, busy: {serviceId:string}[]) {
   return busy.filter(visit => visit.serviceId === serviceId).length < dailyCapacity(serviceNamed(serviceId)?.dailyLimit,boxCount())
 }
 
-function timeSlots(serviceId: string, date: string, activeHold?: string) {
+function timeSlots(serviceId: string, date: string, activeHold?: string, includeUnavailable = false) {
   const service = serviceNamed(serviceId)
   const now = localNow()
   if (!service || date < now.toISODate()! || date > now.plus({ days: 30 }).toISODate()!) return []
   const busy = dayOccupancy(date, activeHold)
-  if (!underLimit(serviceId,busy)) return []
   const hours = studio.hours.find(item => item.weekday === DateTime.fromISO(date, {zone:studio.timezone}).weekday)
   if (!hours) return []
   const { opens, closes } = hours
-  return calculateSlots({ date, timezone: studio.timezone, duration: service.durationMin, busy, boxCount:boxCount(), now: now.toJSDate(), opens, closes })
+  return calculateSlots({ date, timezone: studio.timezone, duration: service.durationMin, busy, boxCount:boxCount(), now:now.toJSDate(),opens,closes,
+    fullDay:service.fullDay,includeUnavailable,limitReached:!underLimit(serviceId,busy)})
 }
 
 function reserve(input: Input, hold: boolean) {
@@ -77,17 +77,17 @@ function reserve(input: Input, hold: boolean) {
   }
   const time = DateTime.fromISO(startsAt, { zone: studio.timezone })
   const date = time.toISODate()
-  if (!date || !timeSlots(service.id, date, input.hold).some((item) => item.startsAt === startsAt)) throw new Error('slotTaken')
+  const slot = date ? timeSlots(service.id,date,input.hold).find(item => item.startsAt === startsAt) : undefined
+  if (!date || !slot) throw new Error('slotTaken')
   const access = (held && held.access) || btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
-  const end = time.plus({minutes:service.durationMin})
-  const boxNumber = availableBox(time.toJSDate(),end.toJSDate(),dayOccupancy(date,input.hold),boxCount())
+  const boxNumber = availableBox(time.toJSDate(),new Date(slot.endsAt),dayOccupancy(date,input.hold),boxCount())
   if (!boxNumber) throw new Error('slotTaken')
   const car = theme.content.classes.find(item => item.id === input.classId)
-  const visit: Visit = {access,serviceId:service.id,startsAt,endsAt:end.toUTC().toISO()!,boxNumber,
+  const visit: Visit = {access,serviceId:service.id,startsAt,endsAt:slot.endsAt,boxNumber,
     carClass:car?.name,priceRub:car ? Math.round(service.priceRub * car.factor / 100) * 100 : service.priceRub,
     status:'PENDING',expiresAt:hold ? Date.now() + 5 * 60_000 : undefined}
   localStorage.setItem(key, JSON.stringify([...existing.filter((item) => item.access !== access), visit]))
-  return { access, startsAt, status: visit.status, carClass:visit.carClass, priceRub:visit.priceRub }
+  return { access, startsAt, endsAt:visit.endsAt, status: visit.status, carClass:visit.carClass, priceRub:visit.priceRub }
 }
 
 function answer(input: Input) {
@@ -124,7 +124,11 @@ export const localRequest: StudioRequest = async <T>(_slug: string, operation: s
   const input = body as Input
   let response: unknown
   switch (operation) {
-    case 'slots': response = { slots: timeSlots(input.serviceId ?? '', input.date ?? '', input.hold) }; break
+    case 'slots': {
+      const schedule = timeSlots(input.serviceId ?? '',input.date ?? '',input.hold,true)
+      response = {slots:schedule.filter(slot => slot.available),unavailableSlots:schedule.filter(slot => !slot.available)}
+      break
+    }
     case 'booking': response = reserve(input, false); break
     case 'hold': response = reserve(input, true); break
     case 'assistant': response = answer(input); break

@@ -5,7 +5,6 @@ import { StudioMap } from '@/components/studio-map'
 import { theme } from '../../theme.config'
 import { Accordion, Badge, Button, Card, Dialog, LinkButton, SectionHead, classes, getEstimate, money, services, type Selection } from './ui'
 import { Photo } from './media'
-import { VisitIllustration } from './visit-illustration'
 
 const {content,copy,sections} = theme
 
@@ -28,11 +27,13 @@ export function Comparison() {
   </section>
 }
 
+const visitPhotos = ['visit-inspection','visit-estimate','visit-work','visit-result']
+
 export function Process() {
   return <section className="p-section" data-enter aria-labelledby="process-title">
     <SectionHead id="process-title" title={copy.process} />
     <ol className="p-process">{content.process.map((item,index) => <li key={item.title}>
-      <VisitIllustration step={index}/>
+      {visitPhotos[index] && <Photo id={visitPhotos[index]} alt="" className="p-process-photo"/>}
       <div><h3>{item.title}</h3><p>{item.description}</p></div>
     </li>)}</ol>
   </section>

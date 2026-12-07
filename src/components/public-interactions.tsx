@@ -7,10 +7,10 @@ import { MorphIcon } from 'morphicons/react'
 import { BookingCalendar, BookingRail } from './booking-options'
 import { Button, Card, Field, Input } from './ui/control'
 import { dateLabel, message, price, ru } from '@/lib/ru'
+import { displaySlots, type TimeChoice, type TimeChoices } from '@/lib/schedule'
 
-type Service = { id: string; name: string; durationMin: number; priceRub: number }
-type Slot = { startsAt: string; label: string }
-type Choice = Slot & { serviceId: string }
+type Service = { id: string; name: string; durationMin: number; priceRub: number; fullDay?:boolean }
+type Choice = TimeChoice & { serviceId: string }
 type RecordData = { service: string; startsAt: string; timezone: string; status: keyof typeof ru.status }
 type ChatAnswer = { text: string; choices?: Choice[] }
 
@@ -54,7 +54,7 @@ export function PublicInteractions({ slug, services, timezone, today, lastDay, e
   const [date, setDate] = useState(today)
   const [selected, setSelected] = useState('')
   const [hold, setHold] = useState<string>()
-  const [slotResult, setSlotResult] = useState<{ key: string; slots: Slot[]; error?: string }>()
+  const [slotResult, setSlotResult] = useState<{ key: string; slots: TimeChoice[]; error?: string }>()
   const [reload, setReload] = useState(0)
   const [submitting, setSubmitting] = useState(false)
   const [bookingError, setBookingError] = useState('')
@@ -125,8 +125,10 @@ export function PublicInteractions({ slug, services, timezone, today, lastDay, e
   useEffect(() => {
     if (!serviceId || !date || !online) return
     const controller = new AbortController()
-    request<{ slots: Slot[] }>(slug, 'slots', { serviceId, date, hold }, controller.signal)
-      .then(({ slots }) => setSlotResult({ key: slotKey, slots }))
+    request<TimeChoices>(slug, 'slots', { serviceId, date, hold }, controller.signal)
+      .then(schedule => {
+        if (!controller.signal.aborted) setSlotResult({ key: slotKey, slots: displaySlots(schedule) })
+      })
       .catch((error: Error) => {
         if (!controller.signal.aborted) setSlotResult({ key: slotKey, slots: [], error: message(error.message) })
       })
@@ -257,7 +259,7 @@ export function PublicInteractions({ slug, services, timezone, today, lastDay, e
             {services.map((item) => <button key={item.id} type="button" className="booking-service"
               aria-pressed={serviceId === item.id} onClick={() => { setServiceId(item.id); resetChoice() }}>
               <span className="booking-service-name">{item.name}</span>
-              <span className="booking-service-details"><strong>{price(item.priceRub)}</strong><span>{item.durationMin} {ru.minutes}</span></span>
+              <span className="booking-service-details"><strong>{price(item.priceRub)}</strong><span>{item.fullDay ? '1 день' : item.durationMin + ' ' + ru.minutes}</span></span>
             </button>)}
           </BookingRail>
           <div className="booking-schedule">
@@ -270,10 +272,12 @@ export function PublicInteractions({ slug, services, timezone, today, lastDay, e
                   : slotResult.error ? <p role="alert">{slotResult.error}</p>
                   : slots.length === 0 ? <p className="muted">{ru.noSlots}</p>
                   : slots.map((slot) => <Button key={slot.startsAt} type="button" variant={selected === slot.startsAt ? 'primary' : 'outline'}
-                    aria-pressed={selected === slot.startsAt} onClick={() => { if (hold && selected !== slot.startsAt) setHold(undefined); setSelected(slot.startsAt) }}>
+                    disabled={slot.available === false} aria-label={slot.available === false ? slot.label + ' — занято' : undefined}
+                    aria-pressed={selected === slot.startsAt && slot.available !== false} onClick={() => { if (hold && selected !== slot.startsAt) setHold(undefined); setSelected(slot.startsAt) }}>
                     {slot.label}
                   </Button>)}
               </BookingRail>
+              {slotResult?.key === slotKey && slots.length > 0 && slots.every(slot => slot.available === false) && <p className="muted">{ru.noSlots}</p>}
               {hold && <p className="muted">{ru.hold}</p>}
               {service && selected && <p className="booking-selection" role="status">{service.name} · {dateLabel(selected, timezone)}</p>}
             </div>

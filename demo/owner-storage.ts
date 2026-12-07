@@ -44,7 +44,8 @@ export async function saveCatalogService(item: CatalogService, form: FormData) {
   const edits = catalog()
   const limit = form.get('dailyLimit')
   const updated = {...item,photoUrl,description:String(form.get('description')).trim(),priceRub:Number(form.get('priceRub')),
-    dailyLimit:limit ? Number(limit) : null}
+    dailyLimit:limit ? Number(limit) : null,fullDay:form.has('fullDay'),
+    durationLabel:form.has('fullDay') ? '1 день' : item.fullDay ? item.durationMin + ' мин' : item.durationLabel}
   edits[item.id] = updated
   localStorage.setItem(catalogKey,JSON.stringify(edits))
   return updated

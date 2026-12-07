@@ -112,9 +112,10 @@ export async function save(form: FormData) {
               priceRub: z.coerce.number().int().min(0).max(2_000_000), durationMin: z.coerce.number().int().min(5).max(720),
               dailyLimit:z.union([z.literal('').transform(() => null),z.coerce.number().int().min(1).max(2)]),
             }), { name: text(form, 'name'), description: text(form, 'description'), priceRub: text(form, 'priceRub'), durationMin: text(form, 'durationMin'), dailyLimit:text(form,'dailyLimit') })
+            const fullDay = form.has('fullDay')
             const service = object
-              ? await tx.service.update({where:{id_businessId:{id:parse(id,object),businessId}},data:{...data,active:form.has('active')}})
-              : await tx.service.create({data:{...data,businessId}})
+              ? await tx.service.update({where:{id_businessId:{id:parse(id,object),businessId}},data:{...data,fullDay,active:form.has('active')}})
+              : await tx.service.create({data:{...data,fullDay,businessId}})
             if (media) {
               const kind = 'service:' + service.id
               await tx.media.deleteMany({where:{businessId,kind}})

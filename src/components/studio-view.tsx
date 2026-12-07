@@ -13,7 +13,7 @@ type Studio = {
   name: string; description: string; demo: boolean; phone: string; email: string; address: string;
   mapLatitude?: number | null; mapLongitude?: number | null; telegramUrl?: string; vkUrl?: string;
   hours: { weekday: number; opens: string; closes: string }[];
-  services: { id: string; name: string; description: string; durationMin: number; priceRub: number }[];
+  services: { id: string; name: string; description: string; durationMin: number; priceRub: number; fullDay?:boolean }[];
 }
 
 export function StudioView({ studio, canBook, logo, hero, car, servicePhotos, serviceImages, ownerLink, gallery, privacyLink, demoNotice, children }: {
@@ -54,7 +54,7 @@ export function StudioView({ studio, canBook, logo, hero, car, servicePhotos, se
                 <p className="muted service-desc">{item.description}</p>
                 <div className="service-bottom">
                   <div className="service-meta"><strong>{price(item.priceRub)}</strong>
-                    <span className="muted duration"><Clock3 size={15} aria-hidden="true" />{item.durationMin} {ru.minutes}</span></div>
+                    <span className="muted duration"><Clock3 size={15} aria-hidden="true" />{item.fullDay ? '1 день' : item.durationMin + ' ' + ru.minutes}</span></div>
                   {canBook && <Button asChild variant="outline"><a href="#booking" data-service={item.id}>{ru.select}</a></Button>}
                 </div>
               </div>

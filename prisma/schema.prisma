@@ -86,6 +86,7 @@ model Service {
   name        String
   description String   @default("")
   dailyLimit  Int?
+  fullDay     Boolean  @default(false)
   durationMin Int
   priceRub    Int
   active      Boolean  @default(true)

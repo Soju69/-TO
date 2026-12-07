@@ -684,7 +684,6 @@ textarea.control { resize: vertical; }
 }
 .day-widget-side .day-toolbar { display:grid;grid-template-columns:44px minmax(0,1fr) 44px; }
 .day-widget-side .day-toolbar > .button { min-width:44px;min-height:44px;justify-content:center;padding-inline:.35rem; }
-.day-widget-side .day-toolbar > .button-quiet { grid-column:2;justify-self:start; }
 .day-widget-side .day-toolbar time { text-transform:none; }
 @media (max-width:600px) {
   .day-widget-side { width:100%; }

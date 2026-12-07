@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { CalendarDays, Check, ChevronLeft } from 'lucide-react'
 import { BookingCalendar, BookingRail } from '@/components/booking-options'
 import { dateLabel } from '@/lib/ru'
+import { displaySlots, type TimeChoice, type TimeChoices } from '@/lib/schedule'
 import { theme } from '../../theme.config'
 import { localNow } from '../local-booking'
 import { studio } from '../studio'
@@ -20,9 +21,8 @@ const schema = z.object({
   consent: z.boolean().refine(Boolean, 'Подтвердите согласие, чтобы продолжить.'),
 })
 type Contacts = z.infer<typeof schema>
-type Slot = { startsAt: string; label: string }
-type SlotState = { key: string; data?: Slot[]; error?: string }
-type VisitResult = { access: string; startsAt: string; status: string; carClass?: string; priceRub?: number }
+type SlotState = { key: string; data?: TimeChoice[]; error?: string }
+type VisitResult = { access: string; startsAt: string; endsAt?:string; status: string; carClass?: string; priceRub?: number }
 type Success = { start: string; service: string; minutes: number; access: string }
 const steps = ['Услуга', 'Дата и время', 'Контакты']
 const servicePages = Array.from({length:Math.ceil(services.length / 9)},(_,index) => services.slice(index * 9,index * 9 + 9))
@@ -101,8 +101,8 @@ export default function Booking({ selection, onSelection, suggestedTime, onBooke
   useEffect(() => {
     if (!service || !step || !online || success) return
     const controller = new AbortController()
-    void request<{slots: Slot[]}>('slots', { serviceId: service.id, date }, controller.signal).then(({slots}) => {
-      if (!controller.signal.aborted) setResponse({ key: slotKey, data: slots })
+    void request<TimeChoices>('slots', { serviceId: service.id, date }, controller.signal).then(schedule => {
+      if (!controller.signal.aborted) setResponse({ key: slotKey, data: displaySlots(schedule) })
     }).catch(() => {
       if (!controller.signal.aborted) setResponse({ key: slotKey, error: 'Не удалось загрузить свободное время.' })
     })
@@ -134,7 +134,7 @@ export default function Booking({ selection, onSelection, suggestedTime, onBooke
     setError('')
     try {
       const visit = await request<VisitResult>('booking', {serviceId: service.id, startsAt: slot, classId: selection.classId, ...data})
-      setSuccess({ start: visit.startsAt, service: service.name, minutes: service.durationMin, access: visit.access })
+      setSuccess({ start: visit.startsAt, service: service.name, minutes: visit.endsAt ? (Date.parse(visit.endsAt) - Date.parse(visit.startsAt)) / 60000 : service.durationMin, access: visit.access })
       onBooked({access:visit.access,startsAt:visit.startsAt, status:visit.status, service:service.name,
         carClass:visit.carClass ?? classes.find(item => item.id === selection.classId)?.name,priceRub:visit.priceRub ?? amount ?? undefined})
       form.reset()
@@ -182,13 +182,19 @@ export default function Booking({ selection, onSelection, suggestedTime, onBooke
             if (value !== date) { setDate(value); setSlot(''); setError('') }
           }} />
           <div className="p-time">
-            {slot && result?.data && !result.data.some(item => item.startsAt === slot) && <Toast>Это время уже занято. Выберите другой слот.</Toast>}
+            {service?.fullDay && <p className="p-slot-hint">Бокс резервируется от открытия до закрытия.</p>}
+            {slot && result?.data && !result.data.some(item => item.startsAt === slot && item.available !== false) && <Toast>Это время уже занято. Выберите другой слот.</Toast>}
             {!online ? <p>Подключитесь к интернету, чтобы увидеть время.</p> : !result ? <Toast>Загружаем свободное время…</Toast> : result.error
               ? <div><p role="alert">{result.error}</p><Button variant="secondary" onClick={() => setRetry(value => value + 1)}>Повторить загрузку</Button></div>
-              : result.data?.length ? <BookingRail label="Свободное время" className="p-time-slots">
-                {result.data.map(item => <Button variant="secondary" key={item.startsAt} data-time={item.startsAt} aria-pressed={slot === item.startsAt}
-                  onClick={() => {setSlot(item.startsAt);setError('')}}>{item.label}</Button>)}
-              </BookingRail> : <Toast>На эту дату нет свободного времени. Выберите другой день.</Toast>}
+              : <>
+                {!!result.data?.length && <BookingRail label="Свободное время" className="p-time-slots">
+                  {result.data.map(item => <Button variant="secondary" key={item.startsAt} data-time={item.startsAt}
+                    disabled={item.available === false} aria-label={item.available === false ? item.label + ' — занято' : undefined}
+                    aria-pressed={slot === item.startsAt && item.available !== false}
+                    onClick={() => {setSlot(item.startsAt);setError('')}}>{item.label}</Button>)}
+                </BookingRail>}
+                {!result.data?.some(item => item.available !== false) && <Toast>На эту дату нет свободного времени. Выберите другой день.</Toast>}
+              </>}
           </div>
         </div>}
         {step === 2 && <form id={formId} className="p-contact-form" noValidate onSubmit={submit}>
@@ -215,7 +221,7 @@ export default function Booking({ selection, onSelection, suggestedTime, onBooke
           <div className="p-button-group">
             {step > 0 && <Button variant="ghost" disabled={form.formState.isSubmitting} onClick={() => go(step - 1)}><ChevronLeft size={18}/>Назад</Button>}
             {step < 2
-              ? <MetalAction key="continue" disabled={step === 0 ? !service : !slot || !result?.data?.some(item => item.startsAt === slot)} onClick={() => go(step + 1)}>Продолжить</MetalAction>
+              ? <MetalAction key="continue" disabled={step === 0 ? !service : !slot || !result?.data?.some(item => item.startsAt === slot && item.available !== false)} onClick={() => go(step + 1)}>Продолжить</MetalAction>
               : <MetalAction key="submit" type="submit" form={formId} disabled={!online || form.formState.isSubmitting}>
                 {form.formState.isSubmitting ? 'Отправляем…' : error ? 'Повторить отправку' : 'Подтвердить запись'}
               </MetalAction>}

@@ -26,7 +26,7 @@ export async function publicBusiness(slug: string, tx: Tx = db) {
   return business
 }
 
-export async function freeSlots(business: BusinessSchedule, serviceId: string, date: string, tx: Tx = db, hold?: string) {
+export async function freeSlots(business: BusinessSchedule, serviceId: string, date: string, tx: Tx = db, hold?: string, includeUnavailable = false) {
   const now = new Date()
   const localDay = DateTime.fromISO(date, { zone: business.timezone })
   const today = DateTime.fromJSDate(now, { zone: business.timezone }).startOf('day')
@@ -40,8 +40,8 @@ export async function freeSlots(business: BusinessSchedule, serviceId: string, d
   const exception = await tx.scheduleException.findUnique({ where: { businessId_date: { businessId: business.id, date } } })
   if (exception) return []
   const busy = await occupiedBookings(tx, business.id, localDay, now, hold ? {accessHash: {not:hash(hold)}} : {})
-  if (!withinLimit(service, business, localDay, busy)) return []
-  return calculateSlots({date,timezone:business.timezone,...hours,duration:service.durationMin,busy,now,boxCount:business.boxCount})
+  return calculateSlots({date,timezone:business.timezone,...hours,duration:service.durationMin,busy,now,boxCount:business.boxCount,
+    fullDay:service.fullDay,includeUnavailable,limitReached:!withinLimit(service,business,localDay,busy)})
 }
 
 function occupiedBookings(tx: Tx, businessId: string, day: DateTime, now: Date, exclude: Prisma.BookingWhereInput = {}) {
@@ -84,9 +84,10 @@ export async function reserve(slug: string, input: Reservation, customer?: Custo
       const startsAt = new Date(input.startsAt)
       const date = DateTime.fromJSDate(startsAt, { zone: business.timezone }).toISODate()
       const slots = date ? await freeSlots(business, input.serviceId, date, tx, customer?.hold) : []
-      if (!slots.some((slot) => slot.startsAt === startsAt.toISOString())) throw new AppError('slotTaken', 409)
+      const slot = slots.find(item => item.startsAt === startsAt.toISOString())
+      if (!slot) throw new AppError('slotTaken', 409)
       const service = await tx.service.findUniqueOrThrow({ where: { id_businessId: { id: input.serviceId, businessId: business.id } } })
-      const endsAt = new Date(startsAt.getTime() + service.durationMin * 60_000)
+      const endsAt = new Date(slot.endsAt)
       const boxNumber = await boxForBooking(tx,business,service,startsAt,endsAt,customer?.hold ? {accessHash:{not:accessHash}} : {})
       const car = classes.find(item => item.id === customer?.classId)
       const data = {

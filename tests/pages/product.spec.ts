@@ -88,6 +88,7 @@ test('an occupied slot returns to the available times without losing contact fie
   await booking.getByRole('button',{name:'Подтвердить запись'}).click()
   await expect(booking.getByRole('alert')).toContainText('Это время уже занято')
   await expect(booking.getByRole('heading',{name:'Выберите дату и время'})).toBeVisible()
+  await expect(booking.locator('[data-time="' + startsAt + '"]')).toBeDisabled()
 })
 
 test('catalog scrolls horizontally on desktop and removed sections are absent', async ({page}) => {
@@ -209,6 +210,7 @@ test('owner switches tabs and dates without reloading and can edit a service', a
   const previous = await page.locator('.day-toolbar time').getAttribute('datetime')
   await page.getByRole('link',{name:'Следующий день'}).click()
   await expect(page.locator('.day-toolbar time')).not.toHaveAttribute('datetime',previous!)
+  await expect(page.getByRole('link',{name:'Сегодня',exact:true})).toHaveCount(0)
   await page.goBack()
   await expect(page.locator('.day-toolbar time')).toHaveAttribute('datetime',previous!)
   const week = page.getByRole('group',{name:'Дни недели'})

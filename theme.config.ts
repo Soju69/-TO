@@ -20,7 +20,7 @@ const presets = {
 
 const preset: keyof typeof presets = 'graphite'
 
-export type CatalogService = Omit<(typeof services)[number], 'dailyLimit'> & {dailyLimit?: number | null; photoUrl?: string}
+export type CatalogService = Omit<(typeof services)[number], 'dailyLimit' | 'fullDay'> & {dailyLimit?: number | null; fullDay?: boolean; photoUrl?: string}
 
 export const theme = {
   preset,

@@ -55,6 +55,7 @@ function ServiceForm({ item, photo }: { item?: Service; photo?:string }) {
       {photo && <Image className="preview-image" src={'/api/media/' + photo} alt={item?.name ?? ''} width={176} height={118}/>}
       <Field label="Фото услуги"><Input name="file" type="file" accept="image/jpeg,image/png,image/webp"/></Field>
       <GlassSelect label="Лимит записей на услугу в день" name="dailyLimit" initial={String(item?.dailyLimit ?? '')} options={serviceLimitOptions}/>
+      <label className="consent"><input name="fullDay" type="checkbox" defaultChecked={item?.fullDay}/> Занимает бокс на весь рабочий день</label>
       {item && <label className="consent"><input name="active" type="checkbox" defaultChecked={item.active} /> {t.active}</label>}
       <Button type="submit">{item ? t.save : t.addService}</Button>
     </Action>
@@ -89,7 +90,7 @@ async function Catalog({studio}: {studio:Studio}) {
     {services.map(item => {
       const photo = imagesByKind.get('service:' + item.id)
       return <details className="owner-catalog-item" key={item.id}>
-        <OwnerCatalogSummary name={item.name} amount={item.priceRub} minutes={item.durationMin} active={item.active}
+        <OwnerCatalogSummary name={item.name} amount={item.priceRub} minutes={item.durationMin} fullDay={item.fullDay} active={item.active}
           photo={photo ? <Image src={'/api/media/' + photo} width={176} height={118} alt=""/> : undefined}/>
         <ServiceForm item={item} photo={photo}/>
       </details>
@@ -119,7 +120,6 @@ async function Bookings({studio, date}: {studio:Studio; date?:string}) {
       <Link scroll={false} href={href(selected.minus({days:1}))} className="button button-outline" aria-label="Предыдущий день"><ChevronLeft size={20}/></Link>
       <time dateTime={selected.toISODate()!}>{selected.setLocale('ru').toFormat('cccc, d MMMM')}</time>
       <Link scroll={false} href={href(selected.plus({days:1}))} className="button button-outline" aria-label="Следующий день"><ChevronRight size={20}/></Link>
-      {!isToday && <Link scroll={false} href={href(today)} className="button button-quiet">Сегодня</Link>}
     </div>}/>
 }
 

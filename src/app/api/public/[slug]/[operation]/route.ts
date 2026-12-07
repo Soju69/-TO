@@ -32,7 +32,8 @@ export async function POST(request: Request, { params }: Context) {
       case 'slots': {
         const input = validate(slotInput, body)
         if (await limited(request, 'slots', 60)) throw new AppError('rate', 429)
-        result = { slots: await freeSlots(await publicBusiness(slug), input.serviceId, input.date, db, input.hold) }
+        const schedule = await freeSlots(await publicBusiness(slug), input.serviceId, input.date, db, input.hold, true)
+        result = {slots:schedule.filter(slot => slot.available),unavailableSlots:schedule.filter(slot => !slot.available)}
         break
       }
       case 'booking': {
@@ -42,7 +43,7 @@ export async function POST(request: Request, { params }: Context) {
         after(async () => {
           await Promise.all([notifyBooking(booking.businessId), pushBooking(booking.businessId)])
         })
-        result = { access, startsAt: booking.startsAt, status: booking.status, carClass:booking.carClass, priceRub:booking.priceRub }
+        result = { access, startsAt: booking.startsAt, endsAt: booking.endsAt, status: booking.status, carClass:booking.carClass, priceRub:booking.priceRub }
         break
       }
       case 'hold': {
