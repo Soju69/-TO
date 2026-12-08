@@ -20,7 +20,7 @@ const presets = {
 
 const preset: keyof typeof presets = 'graphite'
 
-export type CatalogService = Omit<(typeof services)[number], 'dailyLimit' | 'fullDay'> & {dailyLimit?: number | null; fullDay?: boolean; photoUrl?: string; fixedPrice?: boolean}
+export type CatalogService = Omit<(typeof services)[number], 'dailyLimit' | 'fullDay'> & {dailyLimit?: number | null; fullDay?: boolean; photoUrl?: string; fixedPrice?: boolean; group?: string}
 
 export const theme = {
   preset,
@@ -33,8 +33,11 @@ export const theme = {
   studioSlug: 'pages-demo',
   contactOnly: false,
   galleryUrl: '',
+  addressUrl: '',
+  catalogAsPriceList: false,
   assetBase: '',
   liveHeroUrl: '',
+  profileHero: '' as '' | 'ppf',
   livePushKey: '',
   liveHours: null as {weekday:number; opens:string; closes:string}[] | null,
   bookingEndpoint: '', // Production appointment service supporting the StudioRequest contract.

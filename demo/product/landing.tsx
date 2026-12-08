@@ -1,14 +1,17 @@
 import { lazy, Suspense, useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { Clock3, MapPin, Phone } from 'lucide-react'
-import { CalendarDays, House, LayoutGrid, MessageCircle } from 'lucide'
+import { CalendarDays, House, LayoutGrid, MapPin as LocationIcon, MessageCircle } from 'lucide'
 import { MorphIcon } from 'morphicons/react'
 import car from '../../public/detailing/contour-reflection.webp?url'
 import smallCar from '../../public/detailing/contour-reflection-small.webp?url'
+import film from '../../public/detailing/ppf.webp?url'
+import smallFilm from '../../public/detailing/ppf-small.webp?url'
 import { theme } from '../../theme.config'
 import { analyticsEnabled, enableAnalytics, goal } from './analytics'
 import { assetPath, Photo } from './media'
 import { Badge, Button, Dialog, LinkButton, MetalAction, SectionHead, classes, money, type Selection } from './ui'
 import { Reviews } from './reviews'
+import { PriceList } from './price-list'
 import { Mosaic } from './mosaic'
 import { VisitCard, useLatestVisit } from './visit-card'
 
@@ -25,6 +28,7 @@ const { studio } = content
 function links() { return [
   { id:'top', text:'Главная', icon:House },
   { id:'services', text:copy.services, icon:LayoutGrid },
+  ...(theme.catalogAsPriceList ? [{id:'location',text:'Контакты',icon:LocationIcon}] : []),
   ...(sections.booking ? [{id:'booking',text:'Моя запись',icon:CalendarDays}] : []),
   ...(sections.consultation ? [{id:'consultation',text:'AI-чат',icon:MessageCircle}] : []),
 ] }
@@ -120,12 +124,13 @@ function Footer() {
         <address>
           {phone ? <a href={'tel:' + phone.replace(/[^+\d]/g,'')} onClick={() => goal('phone_click')}><Phone size={17} aria-hidden="true"/>{phone}</a>
             : theme.isDemo && !theme.contactOnly && <span><Phone size={17} aria-hidden="true"/>Телефон не подключён</span>}
-          {mapUrl && sections.map ? <a href={mapUrl}><MapPin size={17} aria-hidden="true"/>{address}</a>
+          {mapUrl && sections.map ? <a href={theme.addressUrl || mapUrl}><MapPin size={17} aria-hidden="true"/>{address}</a>
             : <span><MapPin size={17} aria-hidden="true"/>{address}</span>}
         </address>
         <div className="p-footer-links">
           {socials.map(({label,url}) => url ? <a key={label} href={url}>{label}</a> : theme.isDemo && !theme.contactOnly ? <span key={label}>{label}</span> : null)}
           {theme.galleryUrl && <a href={theme.galleryUrl}>Фото студии</a>}
+          {theme.addressUrl && <a href={mapUrl}>{studio.name} на Яндекс Картах</a>}
         </div>
       </div>
       <div className="p-footer-hours">
@@ -205,6 +210,10 @@ export default function Landing() {
     }
   },[navigation])
 
+  const filmHero = theme.profileHero === 'ppf'
+  const heroPhoto = filmHero ? film : car
+  const heroSmall = filmHero ? smallFilm : smallCar
+
   function mark(id: string) {setJump(id);setActive(id)}
 
   function chooseBooking(serviceId?: string, startsAt?: string, classId?: string) {
@@ -226,11 +235,13 @@ export default function Landing() {
     <a className="p-skip" href="#main">К содержанию</a>
     <main id="main">
       <section className="p-hero p-wrap" aria-labelledby="hero-title">
-        <div className="p-hero-inner">
+        <div className="p-hero-inner" data-photo={filmHero ? 'film' : undefined}>
           <div className="p-hero-studio" aria-hidden="true"/>
           <div className="p-hero-photo">
-            <img className="p-hero-image" src={theme.liveHeroUrl || assetPath(car)} srcSet={theme.liveHeroUrl ? undefined : assetPath(smallCar) + ' 740w, ' + assetPath(car) + ' 1330w'} sizes="(max-width: 760px) 100vw, 950px"
-              width={1330} height={1182} fetchPriority="high" alt={studio.hero.imageAlt}/>
+            <img className="p-hero-image" src={theme.liveHeroUrl || assetPath(heroPhoto)}
+              srcSet={theme.liveHeroUrl ? undefined : assetPath(heroSmall) + (filmHero ? ' 480w, ' : ' 740w, ') + assetPath(heroPhoto) + (filmHero ? ' 960w' : ' 1330w')}
+              sizes={filmHero ? '950px' : '(max-width: 760px) 100vw, 950px'} width={filmHero ? 960 : 1330} height={filmHero ? 426 : 1182}
+              fetchPriority="high" alt={filmHero ? 'Мастер наносит защитную плёнку на переднее крыло автомобиля' : studio.hero.imageAlt}/>
           </div>
           <div className="p-hero-aurora" aria-hidden="true">
             {showAurora && <Suspense fallback={null}><Aurora colorStops={auroraColors}
@@ -246,7 +257,7 @@ export default function Landing() {
       </section>
       {visit && sections.booking && <div className="p-wrap p-visit-banner"><VisitCard visit={visit}/></div>}
       <div className="p-wrap">
-        <Catalog onChoose={chooseBooking}/>
+        {theme.catalogAsPriceList ? <PriceList/> : <Catalog onChoose={chooseBooking}/>}
         {sections.comparison && <Deferred className="p-defer-comparison"><Comparison/></Deferred>}
         {sections.calculator && <Deferred><Calculator onChoose={choice => chooseBooking(choice.serviceId,undefined,choice.classId)}/></Deferred>}
         {sections.process && <Deferred className="p-defer-process"><Process/></Deferred>}

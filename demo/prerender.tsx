@@ -1,14 +1,10 @@
 import { renderToString } from 'react-dom/server'
 import Landing from './product/landing'
-import { configureKorolev } from './korolev'
+import { configureProfile, type ProfileId } from './profiles'
 
-export function render() {
+export function render(profile?: ProfileId) {
+  if (profile) configureProfile(profile)
   return renderToString(<Landing />)
 }
 
-export function renderKorolev() {
-  configureKorolev()
-  return render()
-}
-
-export { korolevManifest, manifestTheme } from './product/metadata'
+export { manifestTheme, profileManifests } from './product/metadata'

@@ -1,4 +1,4 @@
-import profile from '../../content/korolev.json'
+import { profiles, type ProfileId } from '../profiles'
 import { theme } from '../../theme.config'
 
 export const themeCss = [
@@ -36,19 +36,27 @@ export const manifestTheme = {
   theme_color:theme.neutral[0], background_color:theme.neutral[0],
 }
 
-const korolevId = profile.seo.url + '#studio'
-export const korolevMetadata = {
-  title:profile.seo.title, description:profile.description, canonical:profile.seo.url,
-  structured:{
-    '@context':'https://schema.org',
-    '@graph':[
-      {'@id':korolevId,'@type':'AutomotiveBusiness',name:profile.name,url:profile.seo.url,
-        address:{'@type':'PostalAddress',streetAddress:profile.contacts.address,addressCountry:'RU'},
-        telephone:profile.contacts.phone,hasMap:profile.contacts.mapUrl,sameAs:[profile.contacts.telegram]},
-      ...profile.services.map(item => ({'@type':'Service',name:item.name,description:item.description,
-        provider:{'@id':korolevId},offers:{'@type':'Offer',price:item.priceRub,priceCurrency:'RUB'}})),
-    ],
-  },
+export function profileMetadata(id: ProfileId) {
+  const profile = profiles[id]
+  const profileId = profile.seo.url + '#studio'
+  return {
+    title:profile.seo.title,description:profile.description,canonical:profile.seo.url,
+    structured:{
+      '@context':'https://schema.org',
+      '@graph':[
+        {'@id':profileId,'@type':'AutomotiveBusiness',name:profile.name,url:profile.seo.url,
+          address:{'@type':'PostalAddress',streetAddress:profile.contacts.address,addressCountry:'RU'},
+          telephone:profile.contacts.phone,hasMap:profile.contacts.mapUrl,sameAs:[profile.contacts.telegram]},
+        ...profile.services.map(item => ({
+          '@type':'Service',name:item.name,description:item.description,provider:{'@id':profileId},
+          offers:{'@type':'Offer',...('fixedPrice' in item && item.fixedPrice === false
+            ? {priceSpecification:{'@type':'PriceSpecification',minPrice:item.priceRub,priceCurrency:'RUB'}}
+            : {price:item.priceRub,priceCurrency:'RUB'})},
+        })),
+      ],
+    },
+  }
 }
 
-export const korolevManifest = {...manifestTheme,name:profile.heroTitle,short_name:profile.name}
+export const profileManifests = Object.fromEntries(Object.entries(profiles).map(([id,profile]) =>
+  [id,{...manifestTheme,name:profile.heroTitle,short_name:profile.name}]))
