@@ -11,6 +11,21 @@ describe('availability', () => {
     })
     expect(slots.map((slot) => slot.label)).toEqual(['09:00', '11:00'])
   })
+  it('offers later arrivals today only while a box is free for the entire workday', () => {
+    const schedule = {
+      date:'2030-01-03',timezone:'Europe/Moscow',opens:'09:00',closes:'12:00',duration:360,fullDay:true,
+      now:new Date('2030-01-03T07:15:00Z'),boxCount:2,
+    }
+    const shortVisit = {startsAt:new Date('2030-01-03T06:00:00Z'),endsAt:new Date('2030-01-03T07:00:00Z')}
+    const slots = calculateSlots({...schedule,busy:[shortVisit]})
+    expect(slots.map(slot => slot.label)).toEqual(['10:30','11:00','11:30'])
+    expect(slots.every(slot => slot.boxStartsAt === '2030-01-03T06:00:00.000Z')).toBe(true)
+    const fullDayVisit = {startsAt:new Date('2030-01-03T08:30:00Z'),endsAt:new Date('2030-01-03T09:00:00Z'),
+      boxStartsAt:new Date('2030-01-03T06:00:00Z'),boxNumber:2}
+    expect(calculateSlots({...schedule,busy:[shortVisit,fullDayVisit]})).toEqual([])
+    expect(calculateSlots({...schedule,now:new Date('2030-01-03T05:30:00Z'),fullDay:false,duration:60,boxCount:1,
+      busy:[{...fullDayVisit,boxNumber:1}]})).toEqual([])
+  })
   it('keeps both occurrences of a repeated local time distinct', () => {
     const slots = calculateSlots({
       date: '2030-10-27', timezone: 'Europe/Berlin', opens: '01:00', closes: '04:00', duration: 30,

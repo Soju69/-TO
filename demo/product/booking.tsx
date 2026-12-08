@@ -185,7 +185,7 @@ export default function Booking({ selection, onSelection, suggestedTime, onBooke
             if (value !== date) { setDate(value); setSlot(''); setError('') }
           }} />
           <div className="p-time">
-            {service?.fullDay && <p className="p-slot-hint">Бокс резервируется от открытия до закрытия.</p>}
+            {service?.fullDay && <p className="p-slot-hint">Выберите удобное время приезда. Бокс резервируется на весь рабочий день.</p>}
             {slot && result?.data && !result.data.some(item => item.startsAt === slot && item.available !== false) && <Toast>Это время уже занято. Выберите другой слот.</Toast>}
             {!online ? <p>Подключитесь к интернету, чтобы увидеть время.</p> : !result ? <Toast>Загружаем свободное время…</Toast> : result.error
               ? <div><p role="alert">{result.error}</p><Button variant="secondary" onClick={() => setRetry(value => value + 1)}>Повторить загрузку</Button></div>

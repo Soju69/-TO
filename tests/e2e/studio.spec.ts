@@ -276,22 +276,34 @@ for (const capacity of [2,3]) test('full-day ceramics and short visits respect '
       data:{serviceId,startsAt,name:'Клиент студии',phone:phone(),consent:true}})
 
     const ceramicBefore = await slots(ceramic.id)
-    expect(ceramicBefore.slots).toHaveLength(1)
+    expect(ceramicBefore.slots.length).toBeGreaterThan(4)
     const opening = ceramicBefore.slots[0].startsAt as string
     const closing = ceramicBefore.slots[0].endsAt as string
+    const lateArrival = ceramicBefore.slots.at(-1).startsAt as string
+    expect(lateArrival).toBe(DateTime.fromISO(closing).minus({minutes:30}).toUTC().toISO())
     const shortEnd = DateTime.fromISO(opening).plus({hours:2}).toUTC().toISO()!
     const weekend = DateTime.fromISO(date).weekday > 5
     expect(DateTime.fromISO(closing,{zone:'Europe/Moscow'}).toFormat('HH:mm')).toBe(weekend ? '18:00' : '19:00')
 
     expect((await book(set.id,opening)).status()).toBe(200)
-    expect((await book(ceramic.id,opening)).status()).toBe(200)
+    const holdResponse = await request.post(endpoint + '/hold',{headers,data:{serviceId:ceramic.id,startsAt:lateArrival}})
+    expect(holdResponse.status()).toBe(200)
+    const {access:hold} = await holdResponse.json()
+    const ceramicResult = await request.post(endpoint + '/booking',{headers,
+      data:{serviceId:ceramic.id,startsAt:lateArrival,hold,name:'Клиент студии',phone:phone(),consent:true}})
+    expect(ceramicResult.status()).toBe(200)
+    const receipt = await ceramicResult.json()
+    expect(receipt.startsAt).toBe(lateArrival)
+    const record = await request.post(endpoint + '/record',{headers,data:{access:receipt.access}})
+    expect((await record.json()).startsAt).toBe(lateArrival)
     expect((await book(tint.id,opening)).status()).toBe(capacity === 3 ? 200 : 409)
     const after = await slots(tint.id)
     expect(after.unavailableSlots).toContainEqual(expect.objectContaining({startsAt:opening}))
     expect(after.slots).toContainEqual(expect.objectContaining({startsAt:shortEnd}))
     expect((await book(tint.id,opening)).status()).toBe(409)
     const visits = await db.booking.findMany({where:{businessId:business.id},orderBy:{boxNumber:'asc'}})
-    const assignments = [[set.id,1,shortEnd],[ceramic.id,2,closing],[tint.id,3,shortEnd]]
-    expect(visits.map(item => [item.serviceId,item.boxNumber,item.endsAt.toISOString()])).toEqual(assignments.slice(0,capacity))
+    const assignments = [[set.id,1,opening,null,shortEnd],[ceramic.id,2,lateArrival,opening,closing],[tint.id,3,opening,null,shortEnd]]
+    expect(visits.map(item => [item.serviceId,item.boxNumber,item.startsAt.toISOString(),
+      item.boxStartsAt?.toISOString() ?? null,item.endsAt.toISOString()])).toEqual(assignments.slice(0,capacity))
   } finally { await db.$disconnect() }
 })

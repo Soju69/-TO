@@ -15,7 +15,7 @@ export async function changeBookingStatus(tx: Prisma.TransactionClient, business
   let boxNumber = item.boxNumber
   if (item.status === 'CANCELLED' && status !== 'CANCELLED') {
     const business = await tx.business.findUniqueOrThrow({where:{id:businessId}})
-    boxNumber = await boxForBooking(tx,business,item.service,item.startsAt,item.endsAt,{id:{not:item.id}})
+    boxNumber = await boxForBooking(tx,business,item.service,item.boxStartsAt ?? item.startsAt,item.endsAt,{id:{not:item.id}})
   }
   await tx.booking.update({where:{id:item.id},data:{status,boxNumber}})
   return {id:item.id,status,boxNumber,newlyConfirmed:item.status !== 'CONFIRMED' && status === 'CONFIRMED'}

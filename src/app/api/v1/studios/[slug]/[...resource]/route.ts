@@ -94,7 +94,7 @@ async function serve(request: Request, {params}: Context) {
         const items = await db.booking.findMany({
           where:{businessId,status:status ?? {not:'HELD'},
             startsAt:{gte:start.toJSDate(),lt:start.plus({days:1}).toJSDate()}},
-          select:{id:true,startsAt:true,endsAt:true,status:true,boxNumber:true,priceRub:true,
+          select:{id:true,startsAt:true,boxStartsAt:true,endsAt:true,status:true,boxNumber:true,priceRub:true,
             clientName:true,clientPhone:true,carClass:true,service:{select:{id:true,name:true}}},
           orderBy:[{startsAt:'asc'},{id:'asc'}],skip:(page - 1) * pageSize,take:pageSize + 1,
         })

@@ -279,6 +279,7 @@ export function PublicInteractions({ slug, services, timezone, today, lastDay, e
                   </Button>)}
               </BookingRail>
               {slotResult?.key === slotKey && slots.length > 0 && slots.every(slot => slot.available === false) && <p className="muted">{ru.noSlots}</p>}
+              {service?.fullDay && <p className="muted">Выберите удобное время приезда. Бокс резервируется на весь рабочий день.</p>}
               {hold && <p className="muted">{ru.hold}</p>}
               {service && selected && <p className="booking-selection" role="status">{service.name} · {dateLabel(selected, timezone)}</p>}
             </div>

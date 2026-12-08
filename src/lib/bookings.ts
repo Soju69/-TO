@@ -45,13 +45,16 @@ export async function freeSlots(business: BusinessSchedule, serviceId: string, d
 }
 
 function occupiedBookings(tx: Tx, businessId: string, day: DateTime, now: Date, exclude: Prisma.BookingWhereInput = {}) {
+  const nextDay = day.plus({days:1}).toJSDate()
   return tx.booking.findMany({
     where:{
-      ...exclude, businessId, status:{in:[...blocking]},
-      startsAt:{lt:day.plus({days:1}).toJSDate()}, endsAt:{gt:day.toJSDate()},
-      OR:[{status:{not:'HELD'}},{holdExpiresAt:{gt:now}}],
+      ...exclude, businessId, status:{in:[...blocking]}, endsAt:{gt:day.toJSDate()},
+      AND:[
+        {OR:[{startsAt:{lt:nextDay}},{boxStartsAt:{lt:nextDay}}]},
+        {OR:[{status:{not:'HELD'}},{holdExpiresAt:{gt:now}}]},
+      ],
     },
-    select:{startsAt:true,endsAt:true,boxNumber:true,serviceId:true},
+    select:{startsAt:true,boxStartsAt:true,endsAt:true,boxNumber:true,serviceId:true},
   })
 }
 
@@ -88,10 +91,12 @@ export async function reserve(slug: string, input: Reservation, customer?: Custo
       if (!slot) throw new AppError('slotTaken', 409)
       const service = await tx.service.findUniqueOrThrow({ where: { id_businessId: { id: input.serviceId, businessId: business.id } } })
       const endsAt = new Date(slot.endsAt)
-      const boxNumber = await boxForBooking(tx,business,service,startsAt,endsAt,customer?.hold ? {accessHash:{not:accessHash}} : {})
+      const boxStartsAt = slot.boxStartsAt ? new Date(slot.boxStartsAt) : null
+      const boxNumber = await boxForBooking(tx,business,service,boxStartsAt ?? startsAt,endsAt,customer?.hold ? {accessHash:{not:accessHash}} : {})
       const car = classes.find(item => item.id === customer?.classId)
       const data = {
         boxNumber,
+        boxStartsAt,
         status: customer ? business.demo ? 'CONFIRMED' as const : 'PENDING' as const : 'HELD' as const,
         carClass: car?.name,
         priceRub: customer ? car ? Math.round(service.priceRub * car.factor / 100) * 100 : service.priceRub : undefined,

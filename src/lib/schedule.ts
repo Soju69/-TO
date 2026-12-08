@@ -1,9 +1,9 @@
 import { DateTime } from 'luxon'
 
-type BusyInterval = {startsAt: Date; endsAt: Date; boxNumber?: number}
+type BusyInterval = {startsAt: Date; endsAt: Date; boxStartsAt?: Date | null; boxNumber?: number}
 
 export function availableBox(startsAt: Date, endsAt: Date, busy: BusyInterval[], boxCount: number) {
-  const occupied = new Set(busy.filter(item => item.startsAt < endsAt && startsAt < item.endsAt).map(item => item.boxNumber ?? 1))
+  const occupied = new Set(busy.filter(item => (item.boxStartsAt ?? item.startsAt) < endsAt && startsAt < item.endsAt).map(item => item.boxNumber ?? 1))
   return Array.from({length:boxCount}, (_, index) => index + 1).find(box => !occupied.has(box))
 }
 
@@ -31,21 +31,22 @@ export function calculateSlots({
   if (start.toFormat('HH:mm') !== opens || end.toFormat('HH:mm') !== closes) return []
   const first = start.getPossibleOffsets().reduce((a, b) => a < b ? a : b)
   const last = end.getPossibleOffsets().reduce((a, b) => a > b ? a : b)
+  const boxStartsAt = fullDay ? first.toJSDate() : null
+  const wholeDayBoxAvailable = boxStartsAt !== null && availableBox(boxStartsAt,last.toJSDate(),busy,boxCount) !== undefined
   const slots = []
   for (let cursor = first; cursor < last; cursor = cursor.plus({ minutes: 30 })) {
-    const end = fullDay ? last : cursor.plus({ minutes: duration })
-    if (end > last) break
+    const slotEnd = fullDay ? last : cursor.plus({ minutes: duration })
+    if (slotEnd > last) break
     const startsAt = cursor.toJSDate()
-    const endsAt = end.toJSDate()
+    const endsAt = slotEnd.toJSDate()
     if (startsAt > now) {
-      const available = !limitReached && availableBox(startsAt, endsAt, busy, boxCount) !== undefined
+      const available = !limitReached && (fullDay ? wholeDayBoxAvailable : availableBox(startsAt, endsAt, busy, boxCount) !== undefined)
       if (available || includeUnavailable) {
         const label = cursor.toFormat('HH:mm')
-        slots.push({ startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString(), available, label: cursor.isInDST || cursor.getPossibleOffsets().length < 2
+        slots.push({ startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString(), boxStartsAt: boxStartsAt?.toISOString() ?? null, available, label: cursor.isInDST || cursor.getPossibleOffsets().length < 2
           ? label : label + ' (UTC' + cursor.toFormat('ZZ') + ')' })
       }
     }
-    if (fullDay) break
   }
   return slots.map((slot, _, all) => all.some((item) => item !== slot && item.label === slot.label)
     ? { ...slot, label: DateTime.fromISO(slot.startsAt).setZone(timezone).toFormat("HH:mm ('UTC'ZZ)") } : slot)

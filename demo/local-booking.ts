@@ -7,7 +7,7 @@ import { studio } from './studio'
 import { theme } from '../theme.config'
 
 export type VisitStatus = 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'DONE'
-export type Visit = { status?: VisitStatus; access: string; serviceId: string; startsAt: string; endsAt: string; boxNumber?: number; carClass?: string; priceRub?: number; expiresAt?: number }
+export type Visit = { status?: VisitStatus; access: string; serviceId: string; startsAt: string; endsAt: string; boxStartsAt?: string | null; boxNumber?: number; carClass?: string; priceRub?: number; expiresAt?: number }
 type Input = { serviceId?: string; startsAt?: string; date?: string; hold?: string; access?: string; question?: string; classId?: string }
 
 const key = 'studio-pages-demo:visits'
@@ -37,7 +37,7 @@ export function setVisitStatus(access: string, status: VisitStatus) {
   if (visit.status === 'CANCELLED' && status !== 'CANCELLED') {
     const day = DateTime.fromISO(visit.startsAt,{zone:studio.timezone}).toISODate()!
     const busy = dayOccupancy(day, access)
-    const box = availableBox(new Date(visit.startsAt),new Date(visit.endsAt),busy,boxCount())
+    const box = availableBox(new Date(visit.boxStartsAt ?? visit.startsAt),new Date(visit.endsAt),busy,boxCount())
     if (!box || !underLimit(visit.serviceId,busy)) throw new Error('slotTaken')
     next.boxNumber = box
   }
@@ -47,7 +47,8 @@ export function setVisitStatus(access: string, status: VisitStatus) {
 function dayOccupancy(date: string, except?: string) {
   return visits().filter(visit => visit.access !== except && visit.status !== 'CANCELLED' &&
     DateTime.fromISO(visit.startsAt,{zone:studio.timezone}).toISODate() === date)
-    .map(visit => ({...visit,startsAt:new Date(visit.startsAt),endsAt:new Date(visit.endsAt)}))
+    .map(visit => ({...visit,startsAt:new Date(visit.startsAt),
+      boxStartsAt:visit.boxStartsAt ? new Date(visit.boxStartsAt) : null,endsAt:new Date(visit.endsAt)}))
 }
 
 function underLimit(serviceId: string, busy: {serviceId:string}[]) {
@@ -80,10 +81,10 @@ function reserve(input: Input, hold: boolean) {
   const slot = date ? timeSlots(service.id,date,input.hold).find(item => item.startsAt === startsAt) : undefined
   if (!date || !slot) throw new Error('slotTaken')
   const access = (held && held.access) || btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
-  const boxNumber = availableBox(time.toJSDate(),new Date(slot.endsAt),dayOccupancy(date,input.hold),boxCount())
+  const boxNumber = availableBox(new Date(slot.boxStartsAt ?? startsAt),new Date(slot.endsAt),dayOccupancy(date,input.hold),boxCount())
   if (!boxNumber) throw new Error('slotTaken')
   const car = theme.content.classes.find(item => item.id === input.classId)
-  const visit: Visit = {access,serviceId:service.id,startsAt,endsAt:slot.endsAt,boxNumber,
+  const visit: Visit = {access,serviceId:service.id,startsAt,endsAt:slot.endsAt,boxStartsAt:slot.boxStartsAt,boxNumber,
     carClass:car?.name,priceRub:car ? Math.round(service.priceRub * car.factor / 100) * 100 : service.priceRub,
     status:'PENDING',expiresAt:hold ? Date.now() + 5 * 60_000 : undefined}
   localStorage.setItem(key, JSON.stringify([...existing.filter((item) => item.access !== access), visit]))
