@@ -107,8 +107,8 @@ function catalogAnswer(input: Input, question: string) {
     return {text:'Продолжительность оклейки зависит от выбранной услуги. Уточнить её можно у мастера: ' + studio.phone + '.'}
   }
   if (/адрес|контакт|позвон|где студи|как добрат|телефон/.test(question)) return {text:[studio.address,studio.phone].join(' · ')}
-  if (/часы работы|график|закрыва|открыва/.test(question)) {
-    return {text:'Фактические часы работы уточняйте в Яндекс Картах или по телефону ' + studio.phone + '.'}
+  if (/часы работы|график|закрыва|открыва|до скольки|со скольки|когда работ/.test(question)) {
+    return {text:studio.contacts.hours + '.'}
   }
   const wantsBooking = /запи[сш]|брон|свобод|слот|ближай|окно|сегодня|завтра/.test(question)
   const previous = catalog.find(item => item.id === input.serviceId)

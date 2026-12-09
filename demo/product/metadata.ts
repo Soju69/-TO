@@ -46,7 +46,9 @@ export function profileMetadata(id: ProfileId) {
       '@graph':[
         {'@id':profileId,'@type':'AutomotiveBusiness',name:profile.name,url:profile.seo.url,
           address:{'@type':'PostalAddress',streetAddress:profile.contacts.address,addressCountry:'RU'},
-          telephone:profile.contacts.phone,hasMap:profile.contacts.mapUrl,sameAs:[profile.contacts.telegram]},
+          telephone:profile.contacts.phone,
+          openingHours:profile.schedule ? ['Mo-Su ' + profile.schedule.opens + '-' + profile.schedule.closes] : undefined,
+          hasMap:profile.contacts.mapUrl,sameAs:[profile.contacts.telegram]},
         ...profile.services.map(item => ({
           '@type':'Service',name:item.name,description:item.description,provider:{'@id':profileId},
           offers:{'@type':'Offer',...('fixedPrice' in item && item.fixedPrice === false

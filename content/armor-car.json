@@ -11,6 +11,15 @@
     "addressUrl": "https://yandex.com/maps/193/voronezh/house/ulitsa_9_yanvarya_217a/Z0AYdwRgQEYAQFtrfXp2eXtjZA==/"
   },
   "previewBooking": true,
+  "schedule": {"opens":"10:00","closes":"20:00"},
+  "serviceImages": {
+    "Комплекты": "armor-kits",
+    "Бамперы и багажник": "armor-bumpers",
+    "Капот и крылья": "armor-hood",
+    "Двери и пороги": "armor-doors",
+    "Крыша и стойки": "armor-roof",
+    "Оптика и зеркала": "armor-optics"
+  },
   "heroImage": "ppf",
   "services": [
     {"id":"front-kit","group":"Комплекты","name":"Комплект передней части","searchTerms":["передняя часть","переднюю часть","передней части","оклейка морды"],"description":"Бампер, капот, крылья, корпуса зеркал, фары, ПТФ, стойки и полоса на крышу.","priceRub":55000,"fixedPrice":false},

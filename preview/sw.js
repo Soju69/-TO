@@ -1,9 +1,9 @@
 
 const prefix = 'studio-pages:';
-const current = prefix + 'dc946e5f6b64';
+const current = prefix + 'db9c2243bb70';
 const studioPages = ["korolev.html","armor-car.html"];
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(current).then(cache => cache.addAll(["./","./manifest.webmanifest","./korolev.html","./korolev.webmanifest","./armor-car.html","./armor-car.webmanifest","./icon-192.png","./icon-512.png","./assets/contour-reflection-small-DPpvlX6v.webp","./assets/control-C8v2Gil7.js","./assets/landing-B03kX-4k.js","./assets/main-CSfCtTcu.js","./assets/main-Drjz3BPp.css","./assets/ppf-pkxLiYyI.webp","./assets/ppf-small-HwhMyC3O.webp","./assets/profiles-YzzOKf8z.js"])).then(() => self.skipWaiting()));
+  event.waitUntil(caches.open(current).then(cache => cache.addAll(["./","./manifest.webmanifest","./korolev.html","./korolev.webmanifest","./armor-car.html","./armor-car.webmanifest","./icon-192.png","./icon-512.png","./assets/contour-reflection-small-DPpvlX6v.webp","./assets/control-De4Su75u.js","./assets/landing-Bk5pzSBe.js","./assets/main-ClO3mVfI.css","./assets/main-zIrnISVb.js","./assets/ppf-pkxLiYyI.webp","./assets/ppf-small-HwhMyC3O.webp","./assets/profiles-CDeIT9OI.js"])).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', event => {
   event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key.startsWith(prefix) && key !== current).map(key => caches.delete(key)))).then(() => self.clients.claim()));

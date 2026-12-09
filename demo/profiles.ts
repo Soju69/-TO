@@ -6,6 +6,8 @@ type StudioProfile = {
   name:string; descriptor:string; heroTitle:string; description:string;
   contacts:{address:string; phone:string; telegram:string; mapUrl:string; addressUrl?:string; galleryUrl?:string};
   previewBooking?:boolean;
+  schedule?:{opens:string;closes:string};
+  serviceImages?:Record<string,string>;
   heroImage?:'ppf';
   services:{id:string; name:string; description?:string; priceRub:number; fixedPrice?:boolean; image?:string; group?:string; searchTerms?:string[]}[];
   rating?: (typeof theme.content.ratings)[number];
@@ -37,11 +39,16 @@ export function configureProfile(id: ProfileId) {
   studio.hero.description = profile.description
   const {address,phone,telegram,mapUrl,addressUrl,galleryUrl} = profile.contacts
   Object.assign(studio.contacts,{address,phone,telegram,mapUrl,cityOnly:false})
+  if (profile.schedule) {
+    studio.contacts.weekdays = profile.schedule
+    studio.contacts.weekends = profile.schedule
+    studio.contacts.hours = 'Ежедневно ' + profile.schedule.opens + '–' + profile.schedule.closes
+  }
   theme.addressUrl = addressUrl ?? ''
   theme.galleryUrl = galleryUrl ?? ''
   if (canBook) theme.copy.demo = 'Запись для показа сохранится в этом браузере. Введённые контакты не сохраняются.'
   theme.content.services = profile.services.map(item => ({
-    ...item,description:item.description ?? '',image:item.image ?? profile.heroImage ?? '',fit:'',durationLabel:'',durationMin:canBook ? 60 : 0,
+    ...item,description:item.description ?? '',image:item.image ?? profile.serviceImages?.[item.group ?? ''] ?? profile.heroImage ?? '',fit:'',durationLabel:'',durationMin:canBook ? 60 : 0,
     fixedPrice:item.fixedPrice ?? true,
   }))
   theme.content.ratings = profile.rating ? [profile.rating] : []

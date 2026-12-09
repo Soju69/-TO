@@ -49,21 +49,22 @@ function Deferred({ children, className = '', ready = false }: {children: ReactN
 }
 
 function Catalog({ onChoose }: {onChoose: (id: string) => void}) {
-  const drag = useRef<{id:number; x:number; scroll:number; moved:boolean}>(null)
+  const drag = useRef<{id:number; x:number; y:number; scroll:number; moved:boolean}>(null)
   const suppressClick = useRef(false)
 
   function startDrag(event: PointerEvent<HTMLDivElement>) {
-    if (event.pointerType !== 'mouse' || event.button !== 0) return
     suppressClick.current = false
-    drag.current = {id:event.pointerId,x:event.clientX,scroll:event.currentTarget.scrollLeft,moved:false}
+    if (event.pointerType !== 'mouse' || event.button !== 0 ||
+        event.currentTarget.scrollWidth <= event.currentTarget.clientWidth) return
+    drag.current = {id:event.pointerId,x:event.clientX,y:event.clientY,scroll:event.currentTarget.scrollLeft,moved:false}
   }
 
   function moveDrag(event: PointerEvent<HTMLDivElement>) {
     const current = drag.current
     if (!current || current.id !== event.pointerId) return
     const distance = event.clientX - current.x
-    if (!current.moved && Math.abs(distance) < 6) return
     if (!current.moved) {
+      if (Math.abs(distance) < Math.max(6,Math.abs(event.clientY - current.y))) return
       current.moved = true
       event.currentTarget.setPointerCapture(event.pointerId)
       event.currentTarget.dataset.dragging = 'true'
@@ -81,7 +82,7 @@ function Catalog({ onChoose }: {onChoose: (id: string) => void}) {
 
   return <section className="p-section" id="services" aria-labelledby="services-title">
     <SectionHead title={copy.services} id="services-title"/>
-    <div className="p-services" role="region" aria-label="Карусель услуг" tabIndex={0}
+    <div className="p-services" role="region" aria-label="Карусель услуг" tabIndex={0} data-lenis-prevent-horizontal
       onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag}
       onLostPointerCapture={endDrag} onPointerLeave={event => {
         if (drag.current && !drag.current.moved) endDrag(event)
@@ -114,6 +115,7 @@ function telegramLink() {return studio.contacts.telegram}
 
 function Footer() {
   const {phone,address,mapUrl,weekdays,weekends,telegram,whatsapp,max} = studio.contacts
+  const sameHours = weekdays.opens === weekends.opens && weekdays.closes === weekends.closes
   const socials = [{label:'Telegram',url:telegram},{label:'WhatsApp',url:whatsapp},{label:'MAX',url:max}]
   const [consent, setConsent] = useState(analyticsEnabled)
   return <footer className="p-wrap p-footer" id="location" aria-label="Контакты студии">
@@ -134,9 +136,9 @@ function Footer() {
       </div>
       <div className="p-footer-hours">
         <h2>Часы работы</h2>
-        {(theme.contactOnly || theme.isDemo && !theme.showCarClass) ? <p>Уточните расписание <a href={mapUrl}>в Яндекс Картах</a> или по телефону.</p> : <dl>{theme.liveHours ? theme.liveHours.map(item => <div key={item.weekday}>
+        {theme.contactOnly ? <p>Уточните расписание <a href={mapUrl}>в Яндекс Картах</a> или по телефону.</p> : <dl>{theme.liveHours ? theme.liveHours.map(item => <div key={item.weekday}>
           <dt>{['Понедельник','Вторник','Среда','Четверг','Пятница','Суббота','Воскресенье'][item.weekday - 1]}</dt>
-          <dd>{item.opens}–{item.closes}</dd></div>) : <><div><dt>Будни</dt><dd>{weekdays.opens}–{weekdays.closes}</dd></div>
+          <dd>{item.opens}–{item.closes}</dd></div>) : sameHours ? <div><dt>Ежедневно</dt><dd>{weekdays.opens}–{weekdays.closes}</dd></div> : <><div><dt>Будни</dt><dd>{weekdays.opens}–{weekdays.closes}</dd></div>
           <div><dt>Выходные</dt><dd>{weekends.opens}–{weekends.closes}</dd></div></>}</dl>}
         <div className="p-footer-links">
           {!theme.contactOnly && (theme.isDemo ? <a href="?cabinet">Кабинет</a> : <a href="/login">Кабинет</a>)}
