@@ -15,9 +15,7 @@ type StudioProfile = {
   seo:{title:string;url:string};
 }
 
-export const profiles: Record<'korolev' | 'armor-car', StudioProfile> = {'korolev':korolev,'armor-car':{
-  ...armorCar,heroImage:armorCar.heroImage === 'ppf' ? 'ppf' : undefined,
-}}
+export const profiles: Record<'korolev' | 'armor-car', StudioProfile> = {'korolev':korolev,'armor-car':armorCar}
 export type ProfileId = keyof typeof profiles
 
 export function isProfile(value: string | undefined): value is ProfileId {
