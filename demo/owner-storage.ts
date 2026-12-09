@@ -1,8 +1,9 @@
 import { theme, type CatalogService } from '../theme.config'
 
-const catalogKey = 'studio-pages:catalog'
-const boxesKey = 'studio-pages:boxes'
-const catalog = () => JSON.parse(localStorage.getItem(catalogKey) ?? '{}') as Record<string, Partial<CatalogService>>
+export const previewKey = (key: string) => theme.studioSlug === 'pages-demo' ? key : key + ':' + theme.studioSlug
+const catalogKey = () => previewKey('studio-pages:catalog')
+const boxesKey = () => previewKey('studio-pages:boxes')
+const catalog = () => JSON.parse(localStorage.getItem(catalogKey()) ?? '{}') as Record<string, Partial<CatalogService>>
 
 export function applyLocalCatalog() {
   const edits = catalog()
@@ -17,11 +18,11 @@ export function serviceNamed(id: string) {
 }
 
 export function boxCount() {
-  return localStorage.getItem(boxesKey) === '2' ? 2 : 3
+  return localStorage.getItem(boxesKey()) === '2' ? 2 : 3
 }
 
 export function saveBoxCount(count: number) {
-  localStorage.setItem(boxesKey, String(count))
+  localStorage.setItem(boxesKey(), String(count))
 }
 
 export async function saveCatalogService(item: CatalogService, form: FormData) {
@@ -47,6 +48,6 @@ export async function saveCatalogService(item: CatalogService, form: FormData) {
     dailyLimit:limit ? Number(limit) : null,fullDay:form.has('fullDay'),
     durationLabel:form.has('fullDay') ? '1 день' : item.fullDay ? item.durationMin + ' мин' : item.durationLabel}
   edits[item.id] = updated
-  localStorage.setItem(catalogKey,JSON.stringify(edits))
+  localStorage.setItem(catalogKey(),JSON.stringify(edits))
   return updated
 }

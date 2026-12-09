@@ -20,7 +20,7 @@ const presets = {
 
 const preset: keyof typeof presets = 'graphite'
 
-export type CatalogService = Omit<(typeof services)[number], 'dailyLimit' | 'fullDay'> & {dailyLimit?: number | null; fullDay?: boolean; photoUrl?: string; fixedPrice?: boolean; group?: string}
+export type CatalogService = Omit<(typeof services)[number], 'dailyLimit' | 'fullDay'> & {dailyLimit?: number | null; fullDay?: boolean; photoUrl?: string; fixedPrice?: boolean; group?: string; searchTerms?: string[]}
 
 export const theme = {
   preset,
@@ -34,7 +34,7 @@ export const theme = {
   contactOnly: false,
   galleryUrl: '',
   addressUrl: '',
-  catalogAsPriceList: false,
+  showCarClass: true,
   assetBase: '',
   liveHeroUrl: '',
   profileHero: '' as '' | 'ppf',

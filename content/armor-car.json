@@ -10,11 +10,11 @@
     "mapUrl": "https://yandex.com/maps/org/armor_car/188446014069/?ll=39.132990%2C51.678583&z=15.4",
     "addressUrl": "https://yandex.com/maps/193/voronezh/house/ulitsa_9_yanvarya_217a/Z0AYdwRgQEYAQFtrfXp2eXtjZA==/"
   },
-  "priceList": true,
+  "previewBooking": true,
   "heroImage": "ppf",
   "services": [
-    {"id":"front-kit","group":"Комплекты","name":"Комплект передней части","description":"Бампер, капот, крылья, корпуса зеркал, фары, ПТФ, стойки и полоса на крышу.","priceRub":55000,"fixedPrice":false},
-    {"id":"whole-body","group":"Комплекты","name":"Кузов полностью","priceRub":220000,"fixedPrice":false},
+    {"id":"front-kit","group":"Комплекты","name":"Комплект передней части","searchTerms":["передняя часть","переднюю часть","передней части","оклейка морды"],"description":"Бампер, капот, крылья, корпуса зеркал, фары, ПТФ, стойки и полоса на крышу.","priceRub":55000,"fixedPrice":false},
+    {"id":"whole-body","group":"Комплекты","name":"Кузов полностью","searchTerms":["полная оклейка","полную оклейку","весь кузов","всего кузова","всю машину","всего автомобиля","машину целиком"],"priceRub":220000,"fixedPrice":false},
     {"id":"front-bumper","group":"Бамперы и багажник","name":"Передний бампер","priceRub":18000,"fixedPrice":false},
     {"id":"rear-bumper","group":"Бамперы и багажник","name":"Задний бампер","priceRub":16000,"fixedPrice":false},
     {"id":"spoiler","group":"Бамперы и багажник","name":"Спойлер","priceRub":5000,"fixedPrice":false},

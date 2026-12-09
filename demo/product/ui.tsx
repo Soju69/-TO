@@ -9,6 +9,7 @@ export const classes = theme.content.classes
 export type Selection = { serviceId: string; classId: string }
 export const getEstimate = (selection: Selection) => {
   const service = services.find(item => item.id === selection.serviceId)
+  if (!theme.showCarClass) return service?.priceRub ?? null
   const carClass = classes.find(item => item.id === selection.classId)
   return service && carClass ? Math.round(service.priceRub * carClass.factor / 100) * 100 : null
 }

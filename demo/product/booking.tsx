@@ -23,7 +23,7 @@ const schema = z.object({
 })
 type Contacts = z.infer<typeof schema>
 type SlotState = { key: string; data?: TimeChoice[]; error?: string }
-type VisitResult = { access: string; startsAt: string; endsAt?:string; status: string; carClass?: string; priceRub?: number }
+type VisitResult = { access: string; startsAt: string; endsAt?:string; status: string; carClass?: string; priceRub?: number; fixedPrice?: boolean }
 type Success = { start: string; service: string; minutes: number; access: string; status:string }
 const steps = ['Услуга', 'Дата и время', 'Контакты']
 const servicePages = Array.from({length:Math.ceil(services.length / 9)},(_,index) => services.slice(index * 9,index * 9 + 9))
@@ -134,10 +134,11 @@ export default function Booking({ selection, onSelection, suggestedTime, onBooke
     if (!service || !slot || !online) return
     setError('')
     try {
-      const visit = await request<VisitResult>('booking', {serviceId: service.id, startsAt: slot, classId: selection.classId, ...data})
+      const visit = await request<VisitResult>('booking', {serviceId: service.id, startsAt: slot, classId: theme.showCarClass ? selection.classId : undefined, ...data})
       setSuccess({ start: visit.startsAt, service: service.name, minutes: visit.endsAt ? (Date.parse(visit.endsAt) - Date.parse(visit.startsAt)) / 60000 : service.durationMin, access: visit.access, status:visit.status })
       onBooked({access:visit.access,startsAt:visit.startsAt, status:visit.status, service:service.name,
-        carClass:visit.carClass ?? classes.find(item => item.id === selection.classId)?.name,priceRub:visit.priceRub ?? amount ?? undefined})
+        carClass:theme.showCarClass ? visit.carClass ?? classes.find(item => item.id === selection.classId)?.name : undefined,
+        priceRub:visit.priceRub ?? amount ?? undefined,fixedPrice:visit.fixedPrice ?? service.fixedPrice})
       form.reset()
       goal('booking_success')
     } catch (reason) {
@@ -166,7 +167,7 @@ export default function Booking({ selection, onSelection, suggestedTime, onBooke
       </div> : <>
         <ol className="p-progress" aria-label="Шаги записи">{steps.map((label, index) => <li key={label} aria-current={index === step ? 'step' : undefined}>
           <span>{index < step ? <Check size={14} aria-hidden="true"/> : index + 1}</span> {label}</li>)}</ol>
-        <h3 className="p-step-title" ref={heading} tabIndex={-1}>{['Выберите услугу и класс авто','Выберите дату и время','Укажите контакты'][step]}</h3>
+        <h3 className="p-step-title" ref={heading} tabIndex={-1}>{[theme.showCarClass ? 'Выберите услугу и класс авто' : 'Выберите услугу','Выберите дату и время','Укажите контакты'][step]}</h3>
         {theme.isDemo && step === 2 && <Toast>{theme.copy.demo}</Toast>}
         {!online && <Toast>Нет подключения. Введённые данные сохранены в форме.</Toast>}
         {step === 0 && <>
@@ -174,17 +175,18 @@ export default function Booking({ selection, onSelection, suggestedTime, onBooke
             {servicePages.map((page,index) => <div className="p-booking-grid" key={index}>
               {page.map(item => <Button variant="secondary" key={item.id} aria-pressed={item.id === selection.serviceId}
                 onClick={() => { if (selection.serviceId !== item.id) {onSelection({...selection,serviceId:item.id});setSlot('')} }}>
-                {item.name}<small>от {money(item.priceRub)}</small>
+                {item.name}<small>{item.fixedPrice ? '' : 'от '}{money(item.priceRub)}</small>
               </Button>)}
             </div>)}
           </BookingRail>
-          <ClassPicker value={selection.classId} onChange={classId => onSelection({...selection,classId})}/>
+          {theme.showCarClass && <ClassPicker value={selection.classId} onChange={classId => onSelection({...selection,classId})}/>}
         </>}
         {step === 1 && <div className="p-appointment">
           <BookingCalendar date={date} today={today} lastDay={now.plus({days:30}).toISODate()!} onChange={value => {
             if (value !== date) { setDate(value); setSlot(''); setError('') }
           }} />
           <div className="p-time">
+            {theme.isDemo && !theme.showCarClass && <p className="p-slot-hint">Время для проверки записи.</p>}
             {service?.fullDay && <p className="p-slot-hint">Выберите удобное время приезда. Бокс резервируется на весь рабочий день.</p>}
             {slot && result?.data && !result.data.some(item => item.startsAt === slot && item.available !== false) && <Toast>Это время уже занято. Выберите другой слот.</Toast>}
             {!online ? <p>Подключитесь к интернету, чтобы увидеть время.</p> : !result ? <Toast>Загружаем свободное время…</Toast> : result.error
@@ -220,7 +222,7 @@ export default function Booking({ selection, onSelection, suggestedTime, onBooke
         </form>}
         {error && <p className="p-toast p-error" role="alert">{error}</p>}
         <div className="p-booking-end">
-          <div className="p-booking-summary">{amount !== null && <Badge>Ориентир от {money(amount)}</Badge>}{slot && <span>{dateLabel(slot, studio.timezone)}</span>}</div>
+          <div className="p-booking-summary">{amount !== null && <Badge>{service?.fixedPrice ? 'Стоимость ' : 'Ориентир от '}{money(amount)}</Badge>}{slot && <span>{dateLabel(slot, studio.timezone)}</span>}</div>
           <div className="p-button-group">
             {step > 0 && <Button variant="ghost" disabled={form.formState.isSubmitting} onClick={() => go(step - 1)}><ChevronLeft size={18}/>Назад</Button>}
             {step < 2

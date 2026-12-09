@@ -11,10 +11,11 @@ type Choice = {serviceId: string; startsAt: string; label: string}
 type Answer = {text: string; choices?: Choice[]; serviceId?: string; serviceIds?: string[]}
 type Exchange = {id: number; question: string; answer: Answer}
 const suggested = ['Сколько стоит керамика?', 'Чем PPF отличается от керамики?', 'Когда можно записаться?']
+const filmQuestions = ['Сколько стоит комплект передней части?', 'Сколько стоит оклейка капота?', 'Когда можно записаться?']
 
 export default function Consultation({ onBooked }: {onBooked: (visit: VisitSummary) => void}) {
   const [draft,setDraft] = useState<{id:number; startsAt?:string}>()
-  const [selection,setSelection] = useState<Selection>({serviceId:'',classId:classes[0]?.id ?? ''})
+  const [selection,setSelection] = useState<Selection>({serviceId:'',classId:theme.showCarClass ? classes[0]?.id ?? '' : ''})
   const [open, setOpen] = useState(false)
   const heading = useRef<HTMLHeadingElement>(null)
   const [question, setQuestion] = useState('')
@@ -78,7 +79,7 @@ export default function Consultation({ onBooked }: {onBooked: (visit: VisitSumma
       <div className="p-chat-log" role="log" aria-label="Переписка со студией" ref={log} tabIndex={0}>
         <div className="p-chat-answer">
           <Sparkles size={20} aria-hidden="true"/>
-          <div className="p-chat-response"><p>Привет! Подскажу цены, сроки и свободное время. Что вас интересует?</p>
+          <div className="p-chat-response"><p>{theme.showCarClass ? 'Привет! Подскажу цены, сроки и свободное время. Что вас интересует?' : 'Привет! Подскажу стоимость оклейки и помогу записаться прямо здесь.'}</p>
             {theme.sections.booking && <Button variant="secondary" onClick={() => book()}>Записаться в чате</Button>}
           </div>
         </div>
@@ -89,7 +90,7 @@ export default function Consultation({ onBooked }: {onBooked: (visit: VisitSumma
             <div className="p-chat-response">
               <p>{answer.text}</p>
               {answer.serviceIds && <div className="p-chat-options">{services.filter(item => answer.serviceIds?.includes(item.id)).map(item =>
-                <Button key={item.id} variant="secondary" disabled={loading} onClick={() => void ask('Свободное время: ' + item.name,item.id)}>{item.name}</Button>)}</div>}
+                <Button key={item.id} variant="secondary" disabled={loading} onClick={() => void ask((theme.showCarClass ? 'Свободное время: ' : 'Сколько стоит ') + item.name,item.id)}>{item.name}</Button>)}</div>}
               {theme.sections.booking && <div className="p-chat-options">
                 {answer.choices?.map(choice => <Button key={choice.startsAt} variant="secondary" onClick={() => book(choice.serviceId,choice.startsAt)}>
                   <CalendarDays size={16} aria-hidden="true"/>{choice.label}
@@ -106,7 +107,7 @@ export default function Consultation({ onBooked }: {onBooked: (visit: VisitSumma
         {loading && <><p className="p-chat-question">{lastQuestion}</p><p role="status">Подбираю ответ…</p></>}
       </div>
       {error && <div className="p-chat-retry"><p className="p-error" role="alert">{error}</p><Button variant="secondary" onClick={() => void ask(lastQuestion)}>Повторить</Button></div>}
-      {!messages.length && !loading && <div className="p-chat-options">{suggested.map(text =>
+      {!messages.length && !loading && <div className="p-chat-options">{(theme.showCarClass ? suggested : filmQuestions).map(text =>
         <Button key={text} variant="secondary" onClick={() => void ask(text)}>{text}</Button>)}</div>}
       <form className="p-chat-form" onSubmit={submit}>
         <input aria-label="Ваш вопрос" maxLength={350} value={question} onChange={event => setQuestion(event.target.value)} placeholder="Ваш вопрос об услугах"/>

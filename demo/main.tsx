@@ -2,6 +2,7 @@
 import { lazy, Suspense } from 'react'
 import { createRoot, hydrateRoot } from 'react-dom/client'
 import { applyLocalCatalog } from './owner-storage'
+import { theme } from '../theme.config'
 import { configureStudio, type StudioConfig } from './live-config'
 import '../src/app/globals.css'
 import './product/fonts.css'
@@ -24,8 +25,8 @@ async function mount() {
       hasProfile = true
     }
   }
-  const catalogChanged = !live && !hasProfile && applyLocalCatalog()
-  if (!live && !hasProfile && (view.has('cabinet') || view.has('classic'))) {
+  const catalogChanged = !live && theme.sections.booking && applyLocalCatalog()
+  if (!live && (theme.sections.booking && view.has('cabinet') || !hasProfile && view.has('classic'))) {
     createRoot(root).render(<Suspense fallback={null}>{view.has('cabinet') ? <OwnerPreview /> : <ClassicPreview />}</Suspense>)
     return
   }

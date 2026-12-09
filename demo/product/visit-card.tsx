@@ -3,6 +3,7 @@ import { CalendarDays, MapPin } from 'lucide-react'
 import { CircleCheck, CircleX, Clock3, ClipboardCheck } from 'lucide'
 import { MorphIcon } from 'morphicons/react'
 import { theme } from '../../theme.config'
+import { previewKey } from '../owner-storage'
 import { Badge, money } from './ui'
 import { Photo } from './media'
 import { VisitNotifications } from '@/components/visit-notifications'
@@ -14,7 +15,7 @@ const statuses: Record<string, string> = { PENDING:'В обработке',CONFI
 const statusIcons = {PENDING:Clock3,CONFIRMED:CircleCheck,CANCELLED:CircleX,DONE:ClipboardCheck}
 
 export type VisitSummary = {
-  access: string; startsAt: string; service: string; status: string; timezone?: string; carClass?: string; priceRub?: number
+  access: string; startsAt: string; service: string; status: string; timezone?: string; carClass?: string; priceRub?: number; fixedPrice?: boolean
 }
 
 export function useLatestVisit() {
@@ -48,7 +49,7 @@ export function useLatestVisit() {
         // The current card remains available during a temporary request failure.
       }
     }
-    const sync = (event: StorageEvent) => { if (!event.key || [tokenKey,historyKey,'studio-pages-demo:visits'].includes(event.key)) void refresh() }
+    const sync = (event: StorageEvent) => { if (!event.key || [tokenKey,historyKey,previewKey('studio-pages-demo:visits')].includes(event.key)) void refresh() }
     const focus = () => { if (!document.hidden) void refresh() }
     void refresh()
     const timer = theme.isDemo ? undefined : window.setInterval(focus, 60000)
@@ -87,7 +88,7 @@ export function VisitCard({ visit }: {visit: VisitSummary}) {
         {theme.content.studio.contacts.address && <div><dt>Адрес</dt><dd><MapPin size={16} aria-hidden="true"/>{theme.content.studio.contacts.address}</dd></div>}
         {confirmed && <div><dt>Услуга</dt><dd>{visit.service}</dd></div>}
         {visit.carClass && <div><dt>Класс автомобиля</dt><dd>{visit.carClass}</dd></div>}
-        {typeof visit.priceRub === 'number' && <div className="p-visit-price"><dt>Стоимость от</dt><dd>{money(visit.priceRub)}</dd></div>}
+        {typeof visit.priceRub === 'number' && <div className="p-visit-price"><dt>{visit.fixedPrice ? 'Стоимость' : 'Стоимость от'}</dt><dd>{money(visit.priceRub)}</dd></div>}
       </dl>
       {theme.livePushKey && visit.status === 'PENDING' &&
         <VisitNotifications slug={theme.studioSlug} access={visit.access} publicKey={theme.livePushKey}/>}

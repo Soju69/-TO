@@ -2,18 +2,18 @@ import armorCar from '../content/armor-car.json'
 import korolev from '../content/korolev.json'
 import { theme } from '../theme.config'
 
-type ContactProfile = {
+type StudioProfile = {
   name:string; descriptor:string; heroTitle:string; description:string;
   contacts:{address:string; phone:string; telegram:string; mapUrl:string; addressUrl?:string; galleryUrl?:string};
-  priceList?:boolean;
+  previewBooking?:boolean;
   heroImage?:'ppf';
-  services:{id:string; name:string; description?:string; priceRub:number; fixedPrice?:boolean; image?:string; group?:string}[];
+  services:{id:string; name:string; description?:string; priceRub:number; fixedPrice?:boolean; image?:string; group?:string; searchTerms?:string[]}[];
   rating?: (typeof theme.content.ratings)[number];
   reviews?:string[];
   seo:{title:string;url:string};
 }
 
-export const profiles: Record<'korolev' | 'armor-car', ContactProfile> = {'korolev':korolev,'armor-car':{
+export const profiles: Record<'korolev' | 'armor-car', StudioProfile> = {'korolev':korolev,'armor-car':{
   ...armorCar,heroImage:armorCar.heroImage === 'ppf' ? 'ppf' : undefined,
 }}
 export type ProfileId = keyof typeof profiles
@@ -23,12 +23,13 @@ export function isProfile(value: string | undefined): value is ProfileId {
 }
 
 export function configureProfile(id: ProfileId) {
-  const profile: ContactProfile = profiles[id]
-  theme.contactOnly = true
+  const profile: StudioProfile = profiles[id]
+  const canBook = profile.previewBooking ?? false
+  theme.contactOnly = !canBook
+  theme.showCarClass = !canBook
   theme.studioSlug = id
-  theme.catalogAsPriceList = profile.priceList ?? false
   theme.profileHero = profile.heroImage ?? ''
-  Object.assign(theme.sections,{booking:false,consultation:false,reviews:!!profile.rating,process:false})
+  Object.assign(theme.sections,{booking:canBook,consultation:canBook,reviews:!!profile.rating,process:canBook})
   const {studio} = theme.content
   studio.name = profile.name
   studio.descriptor = profile.descriptor
@@ -38,8 +39,9 @@ export function configureProfile(id: ProfileId) {
   Object.assign(studio.contacts,{address,phone,telegram,mapUrl,cityOnly:false})
   theme.addressUrl = addressUrl ?? ''
   theme.galleryUrl = galleryUrl ?? ''
+  if (canBook) theme.copy.demo = 'Запись для показа сохранится в этом браузере. Введённые контакты не сохраняются.'
   theme.content.services = profile.services.map(item => ({
-    ...item,description:item.description ?? '',image:item.image ?? '',fit:'',durationLabel:'',durationMin:0,
+    ...item,description:item.description ?? '',image:item.image ?? profile.heroImage ?? '',fit:'',durationLabel:'',durationMin:canBook ? 60 : 0,
     fixedPrice:item.fixedPrice ?? true,
   }))
   theme.content.ratings = profile.rating ? [profile.rating] : []

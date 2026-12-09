@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { Clock3, MapPin, Phone } from 'lucide-react'
-import { CalendarDays, House, LayoutGrid, MapPin as LocationIcon, MessageCircle } from 'lucide'
+import { CalendarDays, House, LayoutGrid, MessageCircle } from 'lucide'
 import { MorphIcon } from 'morphicons/react'
 import car from '../../public/detailing/contour-reflection.webp?url'
 import smallCar from '../../public/detailing/contour-reflection-small.webp?url'
@@ -11,7 +11,6 @@ import { analyticsEnabled, enableAnalytics, goal } from './analytics'
 import { assetPath, Photo } from './media'
 import { Badge, Button, Dialog, LinkButton, MetalAction, SectionHead, classes, money, type Selection } from './ui'
 import { Reviews } from './reviews'
-import { PriceList } from './price-list'
 import { Mosaic } from './mosaic'
 import { VisitCard, useLatestVisit } from './visit-card'
 
@@ -28,7 +27,6 @@ const { studio } = content
 function links() { return [
   { id:'top', text:'Главная', icon:House },
   { id:'services', text:copy.services, icon:LayoutGrid },
-  ...(theme.catalogAsPriceList ? [{id:'location',text:'Контакты',icon:LocationIcon}] : []),
   ...(sections.booking ? [{id:'booking',text:'Моя запись',icon:CalendarDays}] : []),
   ...(sections.consultation ? [{id:'consultation',text:'AI-чат',icon:MessageCircle}] : []),
 ] }
@@ -99,6 +97,7 @@ function Catalog({ onChoose }: {onChoose: (id: string) => void}) {
         <div className="p-service-content">
           <h3>{item.name}</h3>
           <p>{item.description}</p>
+          {item.group && !theme.showCarClass && <div className="p-service-meta"><Badge>{item.group}</Badge></div>}
           {item.durationLabel && <div className="p-service-meta"><Badge><Clock3 size={15} aria-hidden="true"/>{item.durationLabel}</Badge></div>}
           <div className="p-service-action">
             <strong>{item.fixedPrice ? '' : 'от '}{money(item.priceRub)}</strong>
@@ -135,7 +134,7 @@ function Footer() {
       </div>
       <div className="p-footer-hours">
         <h2>Часы работы</h2>
-        {theme.contactOnly ? <p>Уточните расписание <a href={mapUrl}>в Яндекс Картах</a> или по телефону.</p> : <dl>{theme.liveHours ? theme.liveHours.map(item => <div key={item.weekday}>
+        {(theme.contactOnly || theme.isDemo && !theme.showCarClass) ? <p>Уточните расписание <a href={mapUrl}>в Яндекс Картах</a> или по телефону.</p> : <dl>{theme.liveHours ? theme.liveHours.map(item => <div key={item.weekday}>
           <dt>{['Понедельник','Вторник','Среда','Четверг','Пятница','Суббота','Воскресенье'][item.weekday - 1]}</dt>
           <dd>{item.opens}–{item.closes}</dd></div>) : <><div><dt>Будни</dt><dd>{weekdays.opens}–{weekdays.closes}</dd></div>
           <div><dt>Выходные</dt><dd>{weekends.opens}–{weekends.closes}</dd></div></>}</dl>}
@@ -157,7 +156,7 @@ export default function Landing() {
   const [suggestedTime, setSuggestedTime] = useState<string>()
   const [jump, setJump] = useState('')
   const [bookingKey, setBookingKey] = useState(0)
-  const [selection, setSelection] = useState<Selection>({serviceId:'',classId:classes[0]?.id ?? ''})
+  const [selection, setSelection] = useState<Selection>({serviceId:'',classId:theme.showCarClass ? classes[0]?.id ?? '' : ''})
   const {visit,saveVisit} = useLatestVisit()
   const [navigation] = useState(links)
   const hasProof = sections.portfolio || sections.guarantees || sections.faq
@@ -257,7 +256,7 @@ export default function Landing() {
       </section>
       {visit && sections.booking && <div className="p-wrap p-visit-banner"><VisitCard visit={visit}/></div>}
       <div className="p-wrap">
-        {theme.catalogAsPriceList ? <PriceList/> : <Catalog onChoose={chooseBooking}/>}
+        <Catalog onChoose={chooseBooking}/>
         {sections.comparison && <Deferred className="p-defer-comparison"><Comparison/></Deferred>}
         {sections.calculator && <Deferred><Calculator onChoose={choice => chooseBooking(choice.serviceId,undefined,choice.classId)}/></Deferred>}
         {sections.process && <Deferred className="p-defer-process"><Process/></Deferred>}

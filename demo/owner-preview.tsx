@@ -15,13 +15,14 @@ import { OwnerOverview, type OwnerVisit } from '@/components/owner-overview'
 import { Button, Card, Field, Input } from '@/components/ui/control'
 import { message, ru } from '@/lib/ru'
 import { deleteVisit, localNow, records, setVisitStatus, type Visit, type VisitStatus } from './local-booking'
-import { boxCount, saveBoxCount, saveCatalogService, serviceNamed } from './owner-storage'
+import { boxCount, previewKey, saveBoxCount, saveCatalogService, serviceNamed } from './owner-storage'
 import { imageUrl, Photo } from './product/media'
 import { studio } from './studio'
 import type { CatalogService } from '../theme.config'
 
 const t = ru.cabinet
-const session = 'studio-pages-demo:owner-signed-in'
+const session = previewKey('studio-pages-demo:owner-signed-in')
+const publicPage = studio.slug === 'pages-demo' ? './' : './' + studio.slug + '.html'
 const tabs = [
   ['overview', t.overview, LayoutDashboard],
   ['bookings', 'По дням', CalendarDays],
@@ -36,7 +37,7 @@ const href = (tab: string, date?: string | null) => '?cabinet&tab=' + tab + (dat
 
 export default function OwnerPreview() {
   const [signedIn, setSignedIn] = useState(() => sessionStorage.getItem(session) === '1')
-  if (!signedIn) return <AuthLayout home="./">
+  if (!signedIn) return <AuthLayout home={publicPage}>
     <AuthFields testLogin recoveryNotice="Для повторного входа используйте admin и test. Сброс по почте доступен в рабочем кабинете."
       authenticate={async (_action, fields) => {
         if (String(fields.email).trim().toLowerCase() !== 'admin' || fields.password !== 'test') return 'Неверный логин или пароль.'
@@ -130,7 +131,7 @@ function Cabinet({onLogout}: {onLogout: () => void}) {
     <header className="site-header">
       <a href={href('overview')} onClick={navigate} className="brand"><span className="brand-mark"><CarFront size={21} aria-hidden="true"/></span>{studio.name}</a>
       <div className="row">
-        <a href="./" className="header-link"><ExternalLink size={17} aria-hidden="true"/>{t.publicPage}</a>
+        <a href={publicPage} className="header-link"><ExternalLink size={17} aria-hidden="true"/>{t.publicPage}</a>
         <Button type="button" variant="quiet" onClick={onLogout}><LogOut size={18} aria-hidden="true"/>{ru.logout}</Button>
       </div>
     </header>
